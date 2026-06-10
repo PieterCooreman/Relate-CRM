@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Relate CRM - User Manual & Documentation">
+    <title>Relate CRM - User Manual</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <style>
+:root {
+  --bg-primary: #F8FAFC;
+  --bg-secondary: #F1F5F9;
+  --bg-card: #FFFFFF;
+  --bg-code: #0F172A;
+  --text-primary: #0F172A;
+  --text-secondary: #475569;
+  --text-muted: #94A3B8;
+  --text-heading: #0F172A;
+  --border-color: #E2E8F0;
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+  --shadow-md: 0 4px 6px -1px rgba(0,0,0,0.07);
+  --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.08);
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+[data-theme="dark"] {
+  --bg-primary: #0B1120;
+  --bg-secondary: #0F172A;
+  --bg-card: #1E293B;
+  --bg-code: #0D1117;
+  --text-primary: #E2E8F0;
+  --text-secondary: #94A3B8;
+  --text-muted: #64748B;
+  --text-heading: #F1F5F9;
+  --border-color: #334155;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-size: 1rem;
+  line-height: 1.6;
+  transition: background 0.35s ease, color 0.35s ease;
+}
+h1, h2, h3, h4, h5, h6 { color: var(--text-heading); font-weight: 700; line-height: 1.2; }
+h1 { font-size: clamp(1.75rem, 3vw, 2.25rem); }
+h2 { font-size: clamp(1.375rem, 2.5vw, 1.75rem); }
+h3 { font-size: clamp(1.125rem, 2vw, 1.375rem); }
+a { color: #6366F1; text-decoration: none; transition: var(--transition); }
+a:hover { color: #4F46E5; }
+code { font-family: 'JetBrains Mono', monospace; background: rgba(99,102,241,0.08); color: #6366F1; padding: 0.15rem 0.4rem; border-radius: 4px; font-size: 0.85em; }
+[data-theme="dark"] code { background: rgba(99,102,241,0.15); color: #818CF8; }
+pre {
+  background: var(--bg-code);
+  border-radius: var(--radius-md);
+  padding: 1.25rem;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.85rem;
+  line-height: 1.7;
+  color: #E2E8F0;
+  position: relative;
+  border: 1px solid rgba(99,102,241,0.2);
+  overflow-x: auto;
+  margin: 1rem 0;
+}
+pre code { background: none; color: inherit; padding: 0; font-size: inherit; }
+.copy-btn {
+  position: absolute; top: 0.75rem; right: 0.75rem;
+  background: rgba(99,102,241,0.15); border: 1px solid rgba(99,102,241,0.3);
+  color: #818CF8; padding: 0.3rem 0.7rem; border-radius: 6px;
+  font-size: 0.72rem; cursor: pointer; font-family: 'Inter', sans-serif;
+  transition: var(--transition);
+}
+.copy-btn:hover { background: rgba(99,102,241,0.3); }
+:focus-visible { outline: 2px solid #6366F1; outline-offset: 2px; }
+.skip-link {
+  position: absolute; top: -100%; left: 50%; transform: translateX(-50%);
+  background: #6366F1; color: #fff; padding: 0.75rem 1.5rem;
+  border-radius: 8px; z-index: 10000; font-weight: 600;
+}
+.skip-link:focus { top: 1rem; }
+.doc-nav {
+  position: sticky; top: 0; z-index: 100;
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border-color);
+  box-shadow: var(--shadow-sm);
+}
+.nav-inner {
+  max-width: 1400px; margin: 0 auto;
+  padding: 0.75rem 1.5rem;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.nav-logo {
+  display: flex; align-items: center; gap: 0.5rem;
+  font-weight: 700; font-size: 1rem; color: var(--text-heading);
+  font-family: 'JetBrains Mono', monospace;
+}
+.nav-logo:hover { color: #6366F1; }
+.nav-actions { display: flex; align-items: center; gap: 0.75rem; }
+.nav-link {
+  font-size: 0.85rem; font-weight: 500; color: var(--text-secondary);
+  padding: 0.4rem 0.6rem; border-radius: 6px; transition: var(--transition);
+}
+.nav-link:hover { color: #6366F1; background: rgba(99,102,241,0.08); }
+.theme-btn, .sidebar-toggle-btn {
+  width: 36px; height: 36px; border-radius: 50%;
+  background: var(--bg-secondary); border: 1px solid var(--border-color);
+  color: var(--text-primary); cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: var(--transition); font-size: 0.9rem;
+}
+.theme-btn:hover, .sidebar-toggle-btn:hover { border-color: #6366F1; color: #6366F1; }
+.sidebar-toggle-btn { display: none; }
+.doc-layout {
+  max-width: 1400px; margin: 0 auto;
+  display: flex; min-height: calc(100vh - 60px);
+}
+.sidebar {
+  width: 260px; flex-shrink: 0;
+  background: var(--bg-secondary);
+  border-right: 1px solid var(--border-color);
+  padding: 1.5rem 0;
+  position: sticky; top: 60px;
+  height: calc(100vh - 60px);
+  overflow-y: auto;
+  transition: transform 0.3s ease;
+}
+.sidebar ul { list-style: none; padding: 0; margin: 0; }
+.sidebar li a {
+  display: block; padding: 0.5rem 1.5rem;
+  font-size: 0.88rem; color: var(--text-secondary);
+  border-left: 3px solid transparent;
+  transition: var(--transition);
+}
+.sidebar li a:hover { color: #6366F1; background: rgba(99,102,241,0.05); }
+.sidebar li a.active {
+  color: #6366F1; background: rgba(99,102,241,0.08);
+  border-left-color: #6366F1; font-weight: 600;
+}
+.sidebar .section-label {
+  padding: 0.5rem 1.5rem 0.25rem;
+  font-size: 0.7rem; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.1em; color: var(--text-muted);
+}
+.doc-main {
+  flex: 1; padding: 2rem 2.5rem 4rem;
+  max-width: 900px;
+}
+.doc-main h1 { margin-bottom: 1rem; padding-bottom: 0.75rem; border-bottom: 2px solid var(--border-color); }
+.doc-main h2, .doc-main h3 { margin-top: 2rem; margin-bottom: 0.75rem; }
+.doc-main p, .doc-main li { color: var(--text-secondary); line-height: 1.7; }
+.doc-main ul, .doc-main ol { padding-left: 1.5rem; }
+.doc-main li { margin-bottom: 0.35rem; }
+.doc-main table {
+  width: 100%; border-collapse: collapse;
+  margin: 1rem 0; font-size: 0.9rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.doc-main th {
+  background: #6366F1; color: #fff;
+  padding: 0.75rem 1rem; text-align: left;
+  font-weight: 600; font-size: 0.82rem;
+}
+.doc-main td {
+  padding: 0.65rem 1rem;
+  border-bottom: 1px solid var(--border-color);
+  color: var(--text-secondary);
+}
+.doc-main tr:last-child td { border-bottom: none; }
+.doc-main tr:hover td { background: rgba(99,102,241,0.03); }
+.doc-footer {
+  background: #0B1120; color: rgba(255,255,255,0.5);
+  padding: 2rem 1.5rem; text-align: center; font-size: 0.85rem;
+}
+.doc-footer a { color: rgba(255,255,255,0.6); }
+.doc-footer a:hover { color: #fff; }
+.alert-box {
+  padding: 1rem 1.25rem; border-radius: var(--radius-md);
+  margin: 1rem 0; font-size: 0.9rem; line-height: 1.6;
+}
+.alert-info { background: rgba(99,102,241,0.08); border: 1px solid rgba(99,102,241,0.2); color: var(--text-primary); }
+.alert-success { background: rgba(16,185,129,0.08); border: 1px solid rgba(16,185,129,0.2); color: var(--text-primary); }
+.alert-warning { background: rgba(245,158,11,0.08); border: 1px solid rgba(245,158,11,0.2); color: var(--text-primary); }
+.alert-danger { background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.2); color: var(--text-primary); }
+.feature-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1rem; margin: 1.5rem 0;
+}
+.feature-card {
+  background: var(--bg-card); border: 1px solid var(--border-color);
+  border-radius: var(--radius-md); padding: 1.25rem;
+  transition: var(--transition);
+}
+.feature-card:hover { box-shadow: var(--shadow-md); border-color: #6366F1; }
+.feature-card h4 { font-size: 0.95rem; margin-bottom: 0.5rem; }
+.feature-card p { font-size: 0.85rem; color: var(--text-muted); margin: 0; }
+.kbd {
+  display: inline-block; padding: 0.15rem 0.4rem;
+  font-family: 'JetBrains Mono', monospace; font-size: 0.8em;
+  background: var(--bg-secondary); border: 1px solid var(--border-color);
+  border-radius: 4px; box-shadow: 0 1px 0 var(--border-color);
+}
+@media (max-width: 768px) {
+  .sidebar { position: fixed; left: 0; top: 60px; z-index: 90; transform: translateX(-100%); }
+  .sidebar.open { transform: translateX(0); box-shadow: var(--shadow-lg); }
+  .sidebar-toggle-btn { display: flex; }
+  .doc-main { padding: 1.5rem 1rem 3rem; }
+  .nav-link { display: none; }
+}
+    </style>
+</head>
+<body>
+<a href="#main-content" class="skip-link">Skip to main content</a>
+<nav class="doc-nav" role="navigation" aria-label="Documentation navigation">
+  <div class="nav-inner">
+    <a href="index.html" class="nav-logo" aria-label="ASPPY Home">
+      <svg width="28" height="28" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="18" cy="24" r="12" stroke="#6366F1" stroke-width="2.5" fill="rgba(99,102,241,0.15)"/>
+        <circle cx="30" cy="24" r="12" stroke="#6366F1" stroke-width="2.5" fill="rgba(99,102,241,0.15)"/>
+        <circle cx="24" cy="24" r="4" fill="#6366F1"/>
+      </svg>
+      <span>Relate Manual</span>
+    </a>
+    <div class="nav-actions">
+      <a href="https://github.com/PieterCooreman/relate" target="_blank" rel="noopener" class="nav-link">GitHub</a>
+      <a href="index.html" class="nav-link">ASPPY Docs</a>
+      <button id="theme-toggle" class="theme-btn" aria-label="Toggle dark mode"><i class="bi bi-moon-stars-fill"></i></button>
+      <button id="sidebar-toggle" class="sidebar-toggle-btn" aria-label="Toggle sidebar" aria-expanded="false"><i class="bi bi-list"></i></button>
+    </div>
+  </div>
+</nav>
+<div class="doc-layout">
+<aside id="sidebar" class="sidebar" aria-label="Documentation navigation">
+  <nav>
+    <ul>
+      <div class="section-label">Getting Started</div>
+      <li><a href="#overview" class="active">Overview</a></li>
+      <li><a href="#installation">Installation</a></li>
+      <li><a href="#quick-start">Quick Start</a></li>
+      <div class="section-label">User Guide</div>
+      <li><a href="#login">Login &amp; Authentication</a></li>
+      <li><a href="#dashboard">Dashboard</a></li>
+      <li><a href="#contacts">Contacts</a></li>
+      <li><a href="#companies">Companies</a></li>
+      <li><a href="#deals">Deals Pipeline</a></li>
+      <li><a href="#tasks">Tasks</a></li>
+      <li><a href="#activity-logging">Activity &amp; Email Logging</a></li>
+      <li><a href="#search">Global Search</a></li>
+      <div class="section-label">Administration</div>
+      <li><a href="#user-management">User Management</a></li>
+      <li><a href="#audit-log">Audit Log</a></li>
+      <li><a href="#security">Security</a></li>
+      <div class="section-label">Technical</div>
+      <li><a href="#api-reference">API Reference</a></li>
+      <li><a href="#database">Database Schema</a></li>
+      <li><a href="#project-structure">Project Structure</a></li>
+      <li><a href="#csv-operations">CSV Import/Export</a></li>
+    </ul>
+  </nav>
+</aside>
+<main id="main-content" class="doc-main">
+
+<!-- ============================================================ -->
+<!-- OVERVIEW -->
+<!-- ============================================================ -->
+<h1 id="overview">Relate CRM</h1>
+<p><strong>Relate</strong> is a lightweight, modern CRM (Customer Relationship Management) application built with a Classic ASP backend and a React 18 frontend, powered by the <a href="https://github.com/PieterCooreman/ASPPY" target="_blank">ASPPY</a> runtime.</p>
+
+<div class="alert-box alert-info">
+    <strong>Demo:</strong> <a href="https://relate.quickersite.com" target="_blank">relate.quickersite.com</a> &mdash; Login with <code>admin</code> / <code>admin123!</code>
+</div>
+
+<h2>Key Features</h2>
+<div class="feature-grid">
+  <div class="feature-card">
+    <h4>Contacts &amp; Companies</h4>
+    <p>Full CRUD with autocomplete, duplicate detection, CSV import/export, and clickable phone/email/website links.</p>
+  </div>
+  <div class="feature-card">
+    <h4>Deals Pipeline</h4>
+    <p>Kanban drag-and-drop view and table view with sorting, searching, pagination, and stage filtering.</p>
+  </div>
+  <div class="feature-card">
+    <h4>Tasks</h4>
+    <p>Create, edit, complete, and delete tasks with user assignment, due dates, and completion filters.</p>
+  </div>
+  <div class="feature-card">
+    <h4>Dashboard</h4>
+    <p>Pipeline bar chart, won/lost pie chart, key stats, and recent activity timeline.</p>
+  </div>
+  <div class="feature-card">
+    <h4>Activity Logging</h4>
+    <p>Log calls, emails, notes, meetings, and tasks per contact. Email log with incoming/outgoing direction.</p>
+  </div>
+  <div class="feature-card">
+    <h4>Searchable Selects</h4>
+    <p>Custom dropdowns with keyboard navigation, type-to-filter, and instant results.</p>
+  </div>
+  <div class="feature-card">
+    <h4>Global Search</h4>
+    <p>Sidebar search across contacts, companies, and deals with debounced input.</p>
+  </div>
+  <div class="feature-card">
+    <h4>Security</h4>
+    <p>bcrypt hashing, cookie-based sessions, CSRF tokens, rate limiting, and SQL injection protection.</p>
+  </div>
+</div>
+
+<h2>Tech Stack</h2>
+<table>
+  <thead><tr><th>Layer</th><th>Technology</th></tr></thead>
+  <tbody>
+    <tr><td>Frontend</td><td>React 18 (via CDN), vanilla JS (no build step)</td></tr>
+    <tr><td>Backend</td><td>Classic ASP (VBScript)</td></tr>
+    <tr><td>Runtime</td><td><a href="https://github.com/PieterCooreman/ASPPY" target="_blank">ASPPY</a> &mdash; Python-based Classic ASP engine</td></tr>
+    <tr><td>Database</td><td>SQLite</td></tr>
+    <tr><td>Password Hashing</td><td>bcrypt (via ASPPY.crypto)</td></tr>
+    <tr><td>JSON Encoding</td><td>ASPPY.json</td></tr>
+  </tbody>
+</table>
+
+<!-- ============================================================ -->
+<!-- INSTALLATION -->
+<!-- ============================================================ -->
+<h2 id="installation">Installation</h2>
+
+<h3>Prerequisites</h3>
+<ul>
+  <li><strong>Python 3.x</strong></li>
+  <li><strong>ASPPY</strong> &mdash; Clone from <a href="https://github.com/PieterCooreman/ASPPY" target="_blank">github.com/PieterCooreman/ASPPY</a> into the <code>ASPPY/</code> directory</li>
+</ul>
+
+<h3>Setup Steps</h3>
+<ol>
+  <li><strong>Clone the repository:</strong>
+<pre><code>git clone https://github.com/PieterCooreman/relate.git
+cd relate</code></pre>
+  </li>
+  <li><strong>Clone ASPPY into the project:</strong>
+<pre><code>git clone https://github.com/PieterCooreman/ASPPY.git ASPPY</code></pre>
+  </li>
+  <li><strong>Seed the database:</strong>
+<pre><code>python seed.py</code></pre>
+    <p>This creates <code>www/crm.sqlite</code> with sample data: 2 users, 200 companies, 1000 contacts, 100 deals, 500 activities, 200 emails, 150 tasks, and 300 audit entries.</p>
+  </li>
+  <li><strong>Start the server:</strong>
+<pre><code>python ASPPY/server.py 0.0.0.0 8080 www</code></pre>
+    <p>Or on Windows, double-click <code>start_www.bat</code>.</p>
+  </li>
+  <li><strong>Open in browser:</strong>
+    <p>Navigate to <a href="http://localhost:8080">http://localhost:8080</a></p>
+  </li>
+</ol>
+
+<h3>Default Credentials</h3>
+<table>
+  <thead><tr><th>Username</th><th>Password</th><th>Role</th></tr></thead>
+  <tbody>
+    <tr><td><code>admin</code></td><td><code>admin</code></td><td>Admin</td></tr>
+    <tr><td><code>sales</code></td><td><code>admin</code></td><td>User</td></tr>
+  </tbody>
+</table>
+
+<div class="alert-box alert-warning">
+    <strong>Important:</strong> Change the default passwords before deploying to production.
+</div>
+
+<!-- ============================================================ -->
+<!-- QUICK START -->
+<!-- ============================================================ -->
+<h2 id="quick-start">Quick Start</h2>
+<p>After logging in, you'll see the <strong>Dashboard</strong> with key stats and charts. Use the sidebar to navigate between sections:</p>
+<ol>
+  <li><strong>Dashboard</strong> &mdash; Overview of your CRM data</li>
+  <li><strong>Contacts</strong> &mdash; Manage your contacts</li>
+  <li><strong>Companies</strong> &mdash; Manage companies</li>
+  <li><strong>Deals</strong> &mdash; Track your sales pipeline</li>
+  <li><strong>Tasks</strong> &mdash; Manage to-do items</li>
+  <li><strong>Users</strong> &mdash; (Admin only) Manage user accounts</li>
+  <li><strong>Audit Log</strong> &mdash; (Admin only) View system activity</li>
+</ol>
+
+<!-- ============================================================ -->
+<!-- LOGIN -->
+<!-- ============================================================ -->
+<h2 id="login">Login &amp; Authentication</h2>
+<p>Open the app in your browser to see the login screen. Enter your username and password, then click <strong>Sign In</strong>.</p>
+
+<h3>Security Features</h3>
+<ul>
+  <li><strong>Brute force protection:</strong> 5 failed attempts per IP within 15 minutes triggers a temporary lockout</li>
+  <li><strong>Session management:</strong> Cookie-based sessions with automatic expiry</li>
+  <li><strong>CSRF protection:</strong> All state-changing operations require a valid CSRF token</li>
+  <li><strong>Password hashing:</strong> Passwords are stored using bcrypt with 10 rounds of salting</li>
+</ul>
+
+<!-- ============================================================ -->
+<!-- DASHBOARD -->
+<!-- ============================================================ -->
+<h2 id="dashboard">Dashboard</h2>
+<p>The dashboard provides a real-time overview of your CRM data.</p>
+
+<h3>Stats Cards</h3>
+<ul>
+  <li><strong>Contacts</strong> &mdash; Total number of contacts</li>
+  <li><strong>Companies</strong> &mdash; Total number of companies</li>
+  <li><strong>Total Deals</strong> &mdash; Number of deals in all stages</li>
+  <li><strong>Pipeline Value</strong> &mdash; Sum of all deal values</li>
+  <li><strong>Won</strong> &mdash; Number of won deals</li>
+  <li><strong>Lost</strong> &mdash; Number of lost deals</li>
+</ul>
+
+<h3>Charts</h3>
+<ul>
+  <li><strong>Pipeline by Stage</strong> &mdash; Bar chart showing deal value distribution across stages (Lead, Proposal, Negotiation, Won, Lost)</li>
+  <li><strong>Win/Loss Ratio</strong> &mdash; Pie chart showing won vs lost deals</li>
+</ul>
+
+<h3>Recent Activity</h3>
+<p>A timeline of the most recent activities (calls, emails, notes, meetings, tasks) with user attribution and timestamps.</p>
+
+<!-- ============================================================ -->
+<!-- CONTACTS -->
+<!-- ============================================================ -->
+<h2 id="contacts">Contacts</h2>
+<p>Manage all your contacts with full CRUD operations.</p>
+
+<h3>Contacts List</h3>
+<ul>
+  <li><strong>Search:</strong> Filter contacts by typing in the search box</li>
+  <li><strong>Sort:</strong> Click any column header to sort (ascending/descending)</li>
+  <li><strong>Paginate:</strong> Navigate between pages with the pager controls</li>
+  <li><strong>Filter by Company:</strong> Use the searchable dropdown to filter contacts by company</li>
+  <li><strong>Selection:</strong> Use checkboxes to select multiple contacts for bulk operations</li>
+</ul>
+
+<h3>Creating a Contact</h3>
+<ol>
+  <li>Click <strong>+ New Contact</strong></li>
+  <li>Fill in the required fields (First Name, Last Name)</li>
+  <li>Optionally add Email, Phone, Company (autocomplete), Title, and Notes</li>
+  <li>Click <strong>Create</strong></li>
+</ol>
+
+<div class="alert-box alert-info">
+    <strong>Duplicate Detection:</strong> When entering an email or phone number, the system checks for existing contacts with the same information and displays a warning.
+</div>
+
+<h3>Contact Detail Page</h3>
+<p>Click on a contact name to open their detail page, which includes:</p>
+<ul>
+  <li><strong>Contact Info:</strong> Clickable email (mailto:), phone (tel:), and company link</li>
+  <li><strong>Deals:</strong> All deals associated with this contact, with inline creation and editing</li>
+  <li><strong>Activities:</strong> Timeline of activities (calls, emails, notes, meetings, tasks)</li>
+  <li><strong>Emails:</strong> Logged emails with incoming/outgoing direction</li>
+  <li><strong>Tasks:</strong> Tasks assigned to this contact with due dates and completion status</li>
+</ul>
+
+<h3>Bulk Operations</h3>
+<ul>
+  <li><strong>Export Selected:</strong> Export checked contacts to CSV</li>
+  <li><strong>Delete Selected:</strong> Delete multiple contacts at once</li>
+</ul>
+
+<!-- ============================================================ -->
+<!-- COMPANIES -->
+<!-- ============================================================ -->
+<h2 id="companies">Companies</h2>
+<p>Manage companies and their associated contacts and deals.</p>
+
+<h3>Company Fields</h3>
+<table>
+  <thead><tr><th>Field</th><th>Description</th></tr></thead>
+  <tbody>
+    <tr><td>Name</td><td>Company name (required)</td></tr>
+    <tr><td>Address</td><td>Physical address</td></tr>
+    <tr><td>Phone</td><td>Phone number (clickable tel: link)</td></tr>
+    <tr><td>Email</td><td>Email address (clickable mailto: link)</td></tr>
+    <tr><td>Website</td><td>Website URL (clickable link)</td></tr>
+    <tr><td>Notes</td><td>Free-form notes</td></tr>
+  </tbody>
+</table>
+
+<h3>Company Detail Page</h3>
+<p>Click on a company name to view:</p>
+<ul>
+  <li><strong>Company Info:</strong> Contact details with clickable links</li>
+  <li><strong>Contacts:</strong> All contacts at this company</li>
+  <li><strong>Deals:</strong> All deals associated with this company</li>
+  <li><strong>Notes:</strong> Additional information about the company</li>
+</ul>
+
+<!-- ============================================================ -->
+<!-- DEALS -->
+<!-- ============================================================ -->
+<h2 id="deals">Deals Pipeline</h2>
+<p>Track your sales opportunities through different stages.</p>
+
+<h3>Deal Stages</h3>
+<table>
+  <thead><tr><th>Stage</th><th>Description</th><th>Color</th></tr></thead>
+  <tbody>
+    <tr><td><span class="badge badge-lead">Lead</span></td><td>Initial prospect or lead</td><td>Blue (#2980b9)</td></tr>
+    <tr><td><span class="badge badge-proposal">Proposal</span></td><td>Proposal sent or in progress</td><td>Orange (#e67e22)</td></tr>
+    <tr><td><span class="badge badge-negotiation">Negotiation</span></td><td>Active negotiation</td><td>Purple (#8e44ad)</td></tr>
+    <tr><td><span class="badge badge-won">Won</span></td><td>Deal closed successfully</td><td>Green (#27ae60)</td></tr>
+    <tr><td><span class="badge badge-lost">Lost</span></td><td>Deal lost or cancelled</td><td>Red (#e74c3c)</td></tr>
+  </tbody>
+</table>
+
+<h3>Views</h3>
+<ul>
+  <li><strong>Table View:</strong> Standard data table with sorting, searching, pagination, and bulk selection</li>
+  <li><strong>Kanban View:</strong> Visual pipeline with drag-and-drop cards</li>
+</ul>
+
+<h3>Kanban Drag-and-Drop</h3>
+<ol>
+  <li>Switch to <strong>Kanban</strong> view using the toggle button</li>
+  <li>Drag a deal card from one column to another</li>
+  <li>Drop it in the target stage column to update the deal's stage</li>
+</ol>
+
+<h3>Creating a Deal</h3>
+<ol>
+  <li>Click <strong>+ New Deal</strong></li>
+  <li>Enter the deal title and value</li>
+  <li>Select the stage (default: Lead)</li>
+  <li>Optionally link to a Contact and Company using searchable dropdowns</li>
+  <li>Add notes if needed</li>
+  <li>Click <strong>Create</strong></li>
+</ol>
+
+<h3>Filtering</h3>
+<p>Use the stage dropdown filter to show only deals in a specific stage.</p>
+
+<!-- ============================================================ -->
+<!-- TASKS -->
+<!-- ============================================================ -->
+<h2 id="tasks">Tasks</h2>
+<p>Manage to-do items with assignments and due dates.</p>
+
+<h3>Task Features</h3>
+<ul>
+  <li><strong>Toggle Completion:</strong> Click the checkbox to mark a task as complete/incomplete</li>
+  <li><strong>Filters:</strong> Switch between Active, Completed, and All views</li>
+  <li><strong>Due Dates:</strong> Overdue tasks are highlighted in red</li>
+  <li><strong>Assignment:</strong> Assign tasks to users using the searchable dropdown</li>
+  <li><strong>Contact Link:</strong> Optionally link tasks to contacts</li>
+</ul>
+
+<h3>Creating a Task</h3>
+<ol>
+  <li>Click <strong>+ New Task</strong></li>
+  <li>Enter the task title</li>
+  <li>Set a due date (optional)</li>
+  <li>Assign to a user (optional)</li>
+  <li>Link to a contact (optional)</li>
+  <li>Click <strong>Create</strong></li>
+</ol>
+
+<!-- ============================================================ -->
+<!-- ACTIVITY LOGGING -->
+<!-- ============================================================ -->
+<h2 id="activity-logging">Activity &amp; Email Logging</h2>
+<p>Track all interactions with your contacts.</p>
+
+<h3>Activity Types</h3>
+<table>
+  <thead><tr><th>Type</th><th>Icon</th><th>Use Case</th></tr></thead>
+  <tbody>
+    <tr><td>Call</td><td>&#x1F4DE;</td><td>Phone calls</td></tr>
+    <tr><td>Email</td><td>&#x2709;</td><td>Email correspondence</td></tr>
+    <tr><td>Note</td><td>&#x1F4DD;</td><td>Internal notes</td></tr>
+    <tr><td>Meeting</td><td>&#x1F4C5;</td><td>In-person or virtual meetings</td></tr>
+    <tr><td>Task</td><td>&#x2611;</td><td>Task-related activities</td></tr>
+  </tbody>
+</table>
+
+<h3>Logging an Activity</h3>
+<ol>
+  <li>Navigate to a contact's detail page</li>
+  <li>Select the activity type from the dropdown</li>
+  <li>Enter a subject</li>
+  <li>Optionally add a description</li>
+  <li>Click <strong>Add</strong></li>
+</ol>
+
+<h3>Email Logging</h3>
+<ul>
+  <li><strong>Direction:</strong> Select Incoming or Outgoing</li>
+  <li><strong>Subject:</strong> Email subject line</li>
+  <li><strong>Body:</strong> Email content</li>
+  <li><strong>Quick Send:</strong> Click the "Send Email" button to open your email client with a pre-filled mailto: link</li>
+</ul>
+
+<!-- ============================================================ -->
+<!-- SEARCH -->
+<!-- ============================================================ -->
+<h2 id="search">Global Search</h2>
+<p>Use the search box in the sidebar to search across all entities.</p>
+
+<h3>How It Works</h3>
+<ul>
+  <li>Type at least 2 characters to trigger a search</li>
+  <li>Results are debounced (300ms delay) for performance</li>
+  <li>Searches across contacts, companies, and deals</li>
+  <li>Click on a result to navigate to that entity's detail page</li>
+</ul>
+
+<h3>Keyboard Navigation</h3>
+<ul>
+  <li><span class="kbd">Arrow Keys</span> &mdash; Navigate through results</li>
+  <li><span class="kbd">Enter</span> &mdash; Select the highlighted result</li>
+  <li><span class="kbd">Escape</span> &mdash; Close the search results</li>
+</ul>
+
+<!-- ============================================================ -->
+<!-- USER MANAGEMENT -->
+<!-- ============================================================ -->
+<h2 id="user-management">User Management</h2>
+<p><em>Admin only</em> &mdash; Manage user accounts and roles.</p>
+
+<h3>User Roles</h3>
+<table>
+  <thead><tr><th>Role</th><th>Permissions</th></tr></thead>
+  <tbody>
+    <tr><td><span class="badge badge-admin">Admin</span></td><td>Full access including user management and audit log</td></tr>
+    <tr><td><span class="badge badge-user">User</span></td><td>Access to contacts, companies, deals, tasks, and own profile</td></tr>
+  </tbody>
+</table>
+
+<h3>Managing Users</h3>
+<ul>
+  <li><strong>Create:</strong> Click "+ New User", fill in username, password, display name, and role</li>
+  <li><strong>Edit:</strong> Click "Edit" on a user row. Leave password blank to keep the current password</li>
+  <li><strong>Delete:</strong> Click "Del" on a user row (cannot delete your own account)</li>
+</ul>
+
+<!-- ============================================================ -->
+<!-- AUDIT LOG -->
+<!-- ============================================================ -->
+<h2 id="audit-log">Audit Log</h2>
+<p><em>Admin only</em> &mdash; Track all changes made to entities in the system.</p>
+
+<h3>Logged Actions</h3>
+<ul>
+  <li><strong>Create:</strong> When a new entity is created</li>
+  <li><strong>Update:</strong> When an entity is modified</li>
+  <li><strong>Delete:</strong> When an entity is deleted</li>
+  <li><strong>View:</strong> When an entity is viewed</li>
+  <li><strong>Export:</strong> When data is exported</li>
+</ul>
+
+<h3>Audit Entry Fields</h3>
+<table>
+  <thead><tr><th>Field</th><th>Description</th></tr></thead>
+  <tbody>
+    <tr><td>Time</td><td>When the action occurred</td></tr>
+    <tr><td>User</td><td>Who performed the action</td></tr>
+    <tr><td>Entity</td><td>Type and ID of the affected entity</td></tr>
+    <tr><td>Action</td><td>What was done (create, update, delete, etc.)</td></tr>
+    <tr><td>Details</td><td>Additional information about the action</td></tr>
+  </tbody>
+</table>
+
+<!-- ============================================================ -->
+<!-- SECURITY -->
+<!-- ============================================================ -->
+<h2 id="security">Security</h2>
+
+<h3>Authentication</h3>
+<ul>
+  <li><strong>Password Hashing:</strong> bcrypt with 10 rounds of salting</li>
+  <li><strong>Session Management:</strong> Cookie-based sessions</li>
+  <li><strong>CSRF Protection:</strong> All POST requests require a valid CSRF token</li>
+</ul>
+
+<h3>Rate Limiting</h3>
+<ul>
+  <li>Maximum 5 login attempts per IP address within 15 minutes</li>
+  <li>Exceeding the limit triggers a temporary lockout</li>
+</ul>
+
+<h3>SQL Injection Protection</h3>
+<ul>
+  <li>All database queries use parameterized statements</li>
+  <li>User input is never directly concatenated into SQL queries</li>
+</ul>
+
+<h3>XSS Protection</h3>
+<ul>
+  <li>Content-Type headers set to application/json for API responses</li>
+  <li>React automatically escapes output in the frontend</li>
+</ul>
+
+<!-- ============================================================ -->
+<!-- API REFERENCE -->
+<!-- ============================================================ -->
+<h2 id="api-reference">API Reference</h2>
+<p>All endpoints are served through <code>api.asp</code> via query string routing (<code>?action=&lt;action&gt;</code>).</p>
+
+<table>
+  <thead><tr><th>Action</th><th>Method</th><th>Auth</th><th>CSRF</th><th>Description</th></tr></thead>
+  <tbody>
+    <tr><td><code>login</code></td><td>POST</td><td>&mdash;</td><td>&mdash;</td><td>Authenticate user</td></tr>
+    <tr><td><code>logout</code></td><td>POST</td><td>Yes</td><td>Yes</td><td>Destroy session</td></tr>
+    <tr><td><code>checkauth</code></td><td>GET</td><td>&mdash;</td><td>&mdash;</td><td>Check current session</td></tr>
+    <tr><td><code>dashboard</code></td><td>GET</td><td>Yes</td><td>&mdash;</td><td>Dashboard stats</td></tr>
+    <tr><td colspan="5" style="background:#f0f2ff;font-weight:600;">Contacts</td></tr>
+    <tr><td><code>list_contacts</code></td><td>GET</td><td>Yes</td><td>&mdash;</td><td>List all contacts</td></tr>
+    <tr><td><code>get_contact</code></td><td>GET</td><td>Yes</td><td>&mdash;</td><td>Get single contact</td></tr>
+    <tr><td><code>add_contact</code></td><td>POST</td><td>Yes</td><td>Yes</td><td>Create contact</td></tr>
+    <tr><td><code>update_contact</code></td><td>POST</td><td>Yes</td><td>Yes</td><td>Update contact</td></tr>
+    <tr><td><code>delete_contact</code></td><td>POST</td><td>Yes</td><td>Yes</td><td>Delete contact</td></tr>
+    <tr><td><code>check_duplicates</code></td><td>POST</td><td>Yes</td><td>Yes</td><td>Check for duplicate contacts</td></tr>
+    <tr><td colspan="5" style="background:#f0f2ff;font-weight:600;">Companies</td></tr>
+    <tr><td><code>list_companies</code></td><td>GET</td><td>Yes</td><td>&mdash;</td><td>List all companies</td></tr>
+    <tr><td><code>add_company</code></td><td>POST</td><td>Yes</td><td>Yes</td><td>Create company</td></tr>
+    <tr><td><code>update_company</code></td><td>POST</td><td>Yes</td><td>Yes</td><td>Update company</td></tr>
+    <tr><td><code>delete_company</code></td><td>POST</td><td>Yes</td><td>Yes</td><td>Delete company</td></tr>
+    <tr><td colspan="5" style="background:#f0f2ff;font-weight:600;">Deals</td></tr>
+    <tr><td><code>list_deals</code></td><td>GET</td><td>Yes</td><td>&mdash;</td><td>List all deals</td></tr>
+    <tr><td><code>add_deal</code></td><td>POST</td><td>Yes</td><td>Yes</td><td>Create deal</td></tr>
+    <tr><td><code>update_deal</code></td><td>POST</td><td>Yes</td><td>Yes</td><td>Update deal</td></tr>
+    <tr><td><code>delete_deal</code></td><td>POST</td><td>Yes</td><td>Yes</td><td>Delete deal</td></tr>
+    <tr><td colspan="5" style="background:#f0f2ff;font-weight:600;">Activities &amp; Emails</td></tr>
+    <tr><td><code>list_activities</code></td><td>GET</td><td>Yes</td><td>&mdash;</td><td>List activities</td></tr>
+    <tr><td><code>add_activity</code></td><td>POST</td><td>Yes</td><td>Yes</td><td>Create activity</td></tr>
+    <tr><td><code>delete_activity</code></td><td>POST</td><td>Yes</td><td>Yes</td><td>Delete activity</td></tr>
+    <tr><td><code>list_emails</code></td><td>GET</td><td>Yes</td><td>&mdash;</td><td>List emails</td></tr>
+    <tr><td><code>add_email</code></td><td>POST</td><td>Yes</td><td>Yes</td><td>Log email</td></tr>
+    <tr><td><code>delete_email</code></td><td>POST</td><td>Yes</td><td>Yes</td><td>Delete email</td></tr>
+    <tr><td colspan="5" style="background:#f0f2ff;font-weight:600;">Tasks</td></tr>
+    <tr><td><code>list_tasks</code></td><td>GET</td><td>Yes</td><td>&mdash;</td><td>List tasks</td></tr>
+    <tr><td><code>add_task</code></td><td>POST</td><td>Yes</td><td>Yes</td><td>Create task</td></tr>
+    <tr><td><code>update_task</code></td><td>POST</td><td>Yes</td><td>Yes</td><td>Update/toggle task</td></tr>
+    <tr><td><code>delete_task</code></td><td>POST</td><td>Yes</td><td>Yes</td><td>Delete task</td></tr>
+    <tr><td colspan="5" style="background:#f0f2ff;font-weight:600;">Users &amp; Admin</td></tr>
+    <tr><td><code>list_users</code></td><td>GET</td><td>Yes</td><td>&mdash;</td><td>List users</td></tr>
+    <tr><td><code>add_user</code></td><td>POST</td><td>Admin</td><td>Yes</td><td>Create user</td></tr>
+    <tr><td><code>update_user</code></td><td>POST</td><td>Admin</td><td>Yes</td><td>Update user</td></tr>
+    <tr><td><code>delete_user</code></td><td>POST</td><td>Admin</td><td>Yes</td><td>Delete user</td></tr>
+    <tr><td><code>list_audit</code></td><td>GET</td><td>Admin</td><td>&mdash;</td><td>Audit log</td></tr>
+    <tr><td><code>search</code></td><td>GET</td><td>Yes</td><td>&mdash;</td><td>Global search</td></tr>
+  </tbody>
+</table>
+
+<!-- ============================================================ -->
+<!-- DATABASE -->
+<!-- ============================================================ -->
+<h2 id="database">Database Schema</h2>
+<p>Relate uses SQLite with the following tables:</p>
+
+<h3>users</h3>
+<table>
+  <thead><tr><th>Column</th><th>Type</th><th>Constraints</th></tr></thead>
+  <tbody>
+    <tr><td>id</td><td>INTEGER</td><td>PRIMARY KEY AUTOINCREMENT</td></tr>
+    <tr><td>username</td><td>TEXT</td><td>NOT NULL UNIQUE</td></tr>
+    <tr><td>password</td><td>TEXT</td><td>NOT NULL (bcrypt hash)</td></tr>
+    <tr><td>display_name</td><td>TEXT</td><td>NOT NULL</td></tr>
+    <tr><td>role</td><td>TEXT</td><td>NOT NULL DEFAULT 'user'</td></tr>
+    <tr><td>created_at</td><td>TEXT</td><td>DEFAULT datetime('now')</td></tr>
+  </tbody>
+</table>
+
+<h3>companies</h3>
+<table>
+  <thead><tr><th>Column</th><th>Type</th><th>Constraints</th></tr></thead>
+  <tbody>
+    <tr><td>id</td><td>INTEGER</td><td>PRIMARY KEY AUTOINCREMENT</td></tr>
+    <tr><td>name</td><td>TEXT</td><td>NOT NULL</td></tr>
+    <tr><td>address</td><td>TEXT</td><td></td></tr>
+    <tr><td>phone</td><td>TEXT</td><td></td></tr>
+    <tr><td>email</td><td>TEXT</td><td></td></tr>
+    <tr><td>website</td><td>TEXT</td><td></td></tr>
+    <tr><td>notes</td><td>TEXT</td><td></td></tr>
+    <tr><td>created_at</td><td>TEXT</td><td>DEFAULT datetime('now')</td></tr>
+    <tr><td>updated_at</td><td>TEXT</td><td>DEFAULT datetime('now')</td></tr>
+  </tbody>
+</table>
+
+<h3>contacts</h3>
+<table>
+  <thead><tr><th>Column</th><th>Type</th><th>Constraints</th></tr></thead>
+  <tbody>
+    <tr><td>id</td><td>INTEGER</td><td>PRIMARY KEY AUTOINCREMENT</td></tr>
+    <tr><td>first_name</td><td>TEXT</td><td>NOT NULL</td></tr>
+    <tr><td>last_name</td><td>TEXT</td><td>NOT NULL</td></tr>
+    <tr><td>email</td><td>TEXT</td><td></td></tr>
+    <tr><td>phone</td><td>TEXT</td><td></td></tr>
+    <tr><td>company_id</td><td>INTEGER</td><td>FOREIGN KEY &rarr; companies(id)</td></tr>
+    <tr><td>title</td><td>TEXT</td><td></td></tr>
+    <tr><td>notes</td><td>TEXT</td><td></td></tr>
+    <tr><td>created_at</td><td>TEXT</td><td>DEFAULT datetime('now')</td></tr>
+    <tr><td>updated_at</td><td>TEXT</td><td>DEFAULT datetime('now')</td></tr>
+  </tbody>
+</table>
+
+<h3>deals</h3>
+<table>
+  <thead><tr><th>Column</th><th>Type</th><th>Constraints</th></tr></thead>
+  <tbody>
+    <tr><td>id</td><td>INTEGER</td><td>PRIMARY KEY AUTOINCREMENT</td></tr>
+    <tr><td>title</td><td>TEXT</td><td>NOT NULL</td></tr>
+    <tr><td>value</td><td>REAL</td><td>DEFAULT 0</td></tr>
+    <tr><td>stage</td><td>TEXT</td><td>DEFAULT 'Lead'</td></tr>
+    <tr><td>contact_id</td><td>INTEGER</td><td>FOREIGN KEY &rarr; contacts(id)</td></tr>
+    <tr><td>company_id</td><td>INTEGER</td><td>FOREIGN KEY &rarr; companies(id)</td></tr>
+    <tr><td>notes</td><td>TEXT</td><td></td></tr>
+    <tr><td>created_at</td><td>TEXT</td><td>DEFAULT datetime('now')</td></tr>
+    <tr><td>updated_at</td><td>TEXT</td><td>DEFAULT datetime('now')</td></tr>
+  </tbody>
+</table>
+
+<h3>activities</h3>
+<table>
+  <thead><tr><th>Column</th><th>Type</th><th>Constraints</th></tr></thead>
+  <tbody>
+    <tr><td>id</td><td>INTEGER</td><td>PRIMARY KEY AUTOINCREMENT</td></tr>
+    <tr><td>contact_id</td><td>INTEGER</td><td>FOREIGN KEY &rarr; contacts(id)</td></tr>
+    <tr><td>deal_id</td><td>INTEGER</td><td>FOREIGN KEY &rarr; deals(id)</td></tr>
+    <tr><td>user_id</td><td>INTEGER</td><td>FOREIGN KEY &rarr; users(id)</td></tr>
+    <tr><td>activity_type</td><td>TEXT</td><td>NOT NULL</td></tr>
+    <tr><td>subject</td><td>TEXT</td><td></td></tr>
+    <tr><td>description</td><td>TEXT</td><td></td></tr>
+    <tr><td>created_at</td><td>TEXT</td><td>DEFAULT datetime('now')</td></tr>
+  </tbody>
+</table>
+
+<h3>emails</h3>
+<table>
+  <thead><tr><th>Column</th><th>Type</th><th>Constraints</th></tr></thead>
+  <tbody>
+    <tr><td>id</td><td>INTEGER</td><td>PRIMARY KEY AUTOINCREMENT</td></tr>
+    <tr><td>contact_id</td><td>INTEGER</td><td>FOREIGN KEY &rarr; contacts(id)</td></tr>
+    <tr><td>deal_id</td><td>INTEGER</td><td>FOREIGN KEY &rarr; deals(id)</td></tr>
+    <tr><td>user_id</td><td>INTEGER</td><td>FOREIGN KEY &rarr; users(id)</td></tr>
+    <tr><td>subject</td><td>TEXT</td><td></td></tr>
+    <tr><td>body</td><td>TEXT</td><td></td></tr>
+    <tr><td>direction</td><td>TEXT</td><td>DEFAULT 'outgoing'</td></tr>
+    <tr><td>created_at</td><td>TEXT</td><td>DEFAULT datetime('now')</td></tr>
+  </tbody>
+</table>
+
+<h3>tasks</h3>
+<table>
+  <thead><tr><th>Column</th><th>Type</th><th>Constraints</th></tr></thead>
+  <tbody>
+    <tr><td>id</td><td>INTEGER</td><td>PRIMARY KEY AUTOINCREMENT</td></tr>
+    <tr><td>contact_id</td><td>INTEGER</td><td>FOREIGN KEY &rarr; contacts(id)</td></tr>
+    <tr><td>deal_id</td><td>INTEGER</td><td>FOREIGN KEY &rarr; deals(id)</td></tr>
+    <tr><td>user_id</td><td>INTEGER</td><td>FOREIGN KEY &rarr; users(id)</td></tr>
+    <tr><td>title</td><td>TEXT</td><td>NOT NULL</td></tr>
+    <tr><td>due_date</td><td>TEXT</td><td></td></tr>
+    <tr><td>completed</td><td>INTEGER</td><td>DEFAULT 0</td></tr>
+    <tr><td>created_at</td><td>TEXT</td><td>DEFAULT datetime('now')</td></tr>
+  </tbody>
+</table>
+
+<h3>audit_log</h3>
+<table>
+  <thead><tr><th>Column</th><th>Type</th><th>Constraints</th></tr></thead>
+  <tbody>
+    <tr><td>id</td><td>INTEGER</td><td>PRIMARY KEY AUTOINCREMENT</td></tr>
+    <tr><td>user_id</td><td>INTEGER</td><td>FOREIGN KEY &rarr; users(id)</td></tr>
+    <tr><td>entity_type</td><td>TEXT</td><td></td></tr>
+    <tr><td>entity_id</td><td>INTEGER</td><td></td></tr>
+    <tr><td>action</td><td>TEXT</td><td></td></tr>
+    <tr><td>details</td><td>TEXT</td><td></td></tr>
+    <tr><td>created_at</td><td>TEXT</td><td>DEFAULT datetime('now')</td></tr>
+  </tbody>
+</table>
+
+<!-- ============================================================ -->
+<!-- PROJECT STRUCTURE -->
+<!-- ============================================================ -->
+<h2 id="project-structure">Project Structure</h2>
+<pre><code>relate/
+├── ASPPY/                  # ASPPY runtime (cloned separately)
+├── www/
+│   ├── index.html          # Entry point (loads React from CDN)
+│   ├── script.js           # React application (~1765 lines)
+│   ├── style.css           # All styles
+│   ├── api.asp             # Backend API (~1320 lines)
+│   ├── crm.sqlite          # SQLite database
+│   └── README.md           # Project README
+├── docs/                   # Documentation
+├── seed.py                 # Database seeder
+├── start_www.bat           # Windows startup script
+├── LICENSE                 # MIT License
+└── README.md               # Project README</code></pre>
+
+<!-- ============================================================ -->
+<!-- CSV OPERATIONS -->
+<!-- ============================================================ -->
+<h2 id="csv-operations">CSV Import/Export</h2>
+
+<h3>Exporting Data</h3>
+<ul>
+  <li><strong>Contacts:</strong> Click "Export CSV" on the Contacts page to download all (filtered) contacts</li>
+  <li><strong>Companies:</strong> Click "Export CSV" on the Companies page</li>
+  <li><strong>Deals:</strong> Click "Export CSV" on the Deals page</li>
+  <li><strong>Tasks:</strong> Click "Export CSV" on the Tasks page</li>
+  <li><strong>Audit Log:</strong> Click "Export CSV" on the Audit Log page</li>
+  <li><strong>Selected Items:</strong> Use checkboxes to select rows, then click "Export Selected"</li>
+</ul>
+
+<h3>Importing Contacts</h3>
+<ol>
+  <li>Navigate to the Contacts page</li>
+  <li>Click "Import CSV"</li>
+  <li>Select a CSV file with columns: <code>first_name</code>, <code>last_name</code>, <code>email</code>, <code>phone</code>, <code>title</code>, <code>notes</code></li>
+  <li>The system will import all rows and show a confirmation</li>
+</ol>
+
+<div class="alert-box alert-info">
+    <strong>CSV Format:</strong> Column headers are case-insensitive. Both <code>first_name</code> and <code>First Name</code> are accepted.
+</div>
+
+<!-- ============================================================ -->
+<!-- FOOTER -->
+<!-- ============================================================ -->
+</main>
+</div>
+<footer class="doc-footer">
+    <p>Relate CRM User Manual &middot; Built with <a href="https://github.com/PieterCooreman/ASPPY" target="_blank">ASPPY</a> &middot; <a href="https://github.com/PieterCooreman/relate" target="_blank">GitHub</a></p>
+</footer>
+
+<script>
+(function() {
+  var saved = localStorage.getItem('asppy-theme');
+  var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  var theme = saved || (prefersDark ? 'dark' : 'light');
+  document.documentElement.setAttribute('data-theme', theme);
+  updateIcon(theme);
+})();
+function updateIcon(t) {
+  var icon = document.querySelector('#theme-toggle i');
+  if (icon) icon.className = t === 'dark' ? 'bi bi-sun-fill' : 'bi bi-moon-stars-fill';
+}
+document.getElementById('theme-toggle').addEventListener('click', function() {
+  var current = document.documentElement.getAttribute('data-theme');
+  var next = current === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  localStorage.setItem('asppy-theme', next);
+  updateIcon(next);
+});
+document.getElementById('sidebar-toggle').addEventListener('click', function() {
+  var sidebar = document.getElementById('sidebar');
+  sidebar.classList.toggle('open');
+  this.setAttribute('aria-expanded', sidebar.classList.contains('open'));
+});
+
+// Active sidebar link tracking
+var observer = new IntersectionObserver(function(entries) {
+  entries.forEach(function(entry) {
+    if (entry.isIntersecting) {
+      document.querySelectorAll('.sidebar li a').forEach(function(a) { a.classList.remove('active'); });
+      var id = entry.target.getAttribute('id');
+      var link = document.querySelector('.sidebar li a[href="#' + id + '"]');
+      if (link) link.classList.add('active');
+    }
+  });
+}, { rootMargin: '-80px 0px -70% 0px' });
+
+document.querySelectorAll('[id]').forEach(function(el) { if (el.tagName === 'H2' || el.tagName === 'H1') observer.observe(el); });
+
+// Copy buttons for code blocks
+document.addEventListener('DOMContentLoaded', function() {
+  document.querySelectorAll('pre').forEach(function(el) {
+    var btn = document.createElement('button');
+    btn.innerText = 'Copy';
+    btn.className = 'copy-btn';
+    btn.addEventListener('click', function() {
+      var code = el.querySelector('code');
+      var text = code ? code.innerText : el.innerText;
+      navigator.clipboard.writeText(text).then(function() {
+        btn.innerText = 'Copied!';
+        setTimeout(function() { btn.innerText = 'Copy'; }, 2000);
+      });
+    });
+    el.appendChild(btn);
+  });
+});
+</script>
+</body>
+</html>
