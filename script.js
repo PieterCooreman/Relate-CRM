@@ -353,6 +353,9 @@ function Login(props) {
   var pState = useState(''); var p = pState[0]; var setP = pState[1];
   var eState = useState(''); var e = eState[0]; var setE = eState[1];
   var lState = useState(false); var l = lState[0]; var setL = lState[1];
+  var fpState = useState(false); var fp = fpState[0]; var setFP = fpState[1];
+  var fpMsgState = useState(''); var fpMsg = fpMsgState[0]; var setFPMsg = fpMsgState[1];
+  var fpLoadState = useState(false); var fpLoad = fpLoadState[0]; var setFPLoad = fpLoadState[1];
 
   function submit(ev) {
     ev.preventDefault(); setE(''); setL(true);
@@ -362,21 +365,50 @@ function Login(props) {
     });
   }
 
+  function doForgot(ev) {
+    ev.preventDefault(); setFPMsg(''); setFPLoad(true);
+    api('forgot_password', 'POST', { username: u }).then(function(d) {
+      setFPLoad(false);
+      setFPMsg(d.message || d.error || 'If your account exists, a new password has been sent to your email.');
+    });
+  }
+
+  var logoEl = React.createElement('div', { className: 'login-logo' },
+    React.createElement('svg', { width: 48, height: 48, viewBox: '0 0 48 48', fill: 'none', xmlns: 'http://www.w3.org/2000/svg' },
+      React.createElement('circle', { cx: 18, cy: 24, r: 12, stroke: '#fff', strokeWidth: 2.5, fill: 'rgba(255,255,255,0.15)' }),
+      React.createElement('circle', { cx: 30, cy: 24, r: 12, stroke: '#fff', strokeWidth: 2.5, fill: 'rgba(255,255,255,0.15)' }),
+      React.createElement('circle', { cx: 24, cy: 24, r: 4, fill: '#fff' })
+    )
+  );
+
+  if (fp) {
+    return React.createElement('div', { className: 'login-wrap' },
+      React.createElement('form', { className: 'login-box', onSubmit: doForgot },
+        logoEl,
+        React.createElement('h1', null, 'Relate'),
+        React.createElement('p', null, 'Enter your username to reset your password'),
+        fpMsg ? React.createElement('div', { className: fpMsg.indexOf('error') !== -1 ? 'error' : 'success-msg' }, fpMsg) : null,
+        React.createElement('input', { placeholder: 'Username', value: u, onChange: function(ev) { setU(ev.target.value); }, autoFocus: true }),
+        React.createElement('button', { disabled: fpLoad }, fpLoad ? 'Sending...' : 'Send New Password'),
+        React.createElement('div', { style: { textAlign: 'center', marginTop: 16 } },
+          React.createElement('a', { style: { color: '#667eea', cursor: 'pointer', fontSize: 13 }, onClick: function() { setFP(false); setFPMsg(''); } }, '\u2190 Back to Sign In')
+        )
+      )
+    );
+  }
+
   return React.createElement('div', { className: 'login-wrap' },
     React.createElement('form', { className: 'login-box', onSubmit: submit },
-      React.createElement('div', { className: 'login-logo' },
-        React.createElement('svg', { width: 48, height: 48, viewBox: '0 0 48 48', fill: 'none', xmlns: 'http://www.w3.org/2000/svg' },
-          React.createElement('circle', { cx: 18, cy: 24, r: 12, stroke: '#fff', strokeWidth: 2.5, fill: 'rgba(255,255,255,0.15)' }),
-          React.createElement('circle', { cx: 30, cy: 24, r: 12, stroke: '#fff', strokeWidth: 2.5, fill: 'rgba(255,255,255,0.15)' }),
-          React.createElement('circle', { cx: 24, cy: 24, r: 4, fill: '#fff' })
-        )
-      ),
+      logoEl,
       React.createElement('h1', null, 'Relate'),
       React.createElement('p', null, 'Sign in to your account'),
       e ? React.createElement('div', { className: 'error' }, e) : null,
       React.createElement('input', { placeholder: 'Username', value: u, onChange: function(ev) { setU(ev.target.value); }, autoFocus: true }),
       React.createElement('input', { placeholder: 'Password', type: 'password', value: p, onChange: function(ev) { setP(ev.target.value); } }),
-      React.createElement('button', { disabled: l }, l ? 'Signing in...' : 'Sign In')
+      React.createElement('button', { disabled: l }, l ? 'Signing in...' : 'Sign In'),
+      React.createElement('div', { style: { textAlign: 'center', marginTop: 16 } },
+        React.createElement('a', { style: { color: '#667eea', cursor: 'pointer', fontSize: 13 }, onClick: function() { setFP(true); setE(''); } }, 'Forgot password?')
+      )
     )
   );
 }
@@ -1403,9 +1435,25 @@ function Users() {
   var showState = useState(false); var show = showState[0]; var setShow = showState[1];
   var editState = useState(null); var edit = editState[0]; var setEdit = editState[1];
   var formState = useState(emptyUser); var form = formState[0]; var setForm = formState[1];
+  var resetMsgState = useState(''); var resetMsg = resetMsgState[0]; var setResetMsg = resetMsgState[1];
+  var resetLoadState = useState(null); var resetLoad = resetLoadState[0]; var setResetLoad = resetLoadState[1];
 
   function load() { api('list_users').then(setList); }
   useEffect(function() { load(); }, []);
+
+  function resetPassword(userId, userName) {
+    if (confirm('Reset password for user "' + userName + '"? A new password will be generated and emailed to them.')) {
+      setResetLoad(userId); setResetMsg('');
+      api('reset_password', 'POST', { id: userId }).then(function(d) {
+        setResetLoad(null);
+        if (d.ok) {
+          setResetMsg(d.warning || ('Password reset for ' + userName + '. New password sent to their email.'));
+        } else {
+          setResetMsg(d.error || 'Error resetting password');
+        }
+      });
+    }
+  }
 
   var columns = [
     { key: 'username', label: 'Username', accessor: function(r) { return r.username; },
@@ -1423,6 +1471,7 @@ function Users() {
             setForm({ username: r.username, password: '', display_name: r.display_name, role: r.role });
             setEdit(r.id); setShow(true);
           } }, 'Edit'),
+          React.createElement('button', { className: 'btn btn-sm btn-warning', disabled: resetLoad === r.id, onClick: function() { resetPassword(r.id, r.username); } }, resetLoad === r.id ? 'Sending...' : 'Reset PW'),
           React.createElement('button', { className: 'btn btn-sm btn-danger', onClick: function() {
             if (confirm('Delete this user?')) api('delete_user', 'POST', { id: r.id }).then(function(d) { if (d.error) alert(d.error); load(); });
           } }, 'Del')
@@ -1464,6 +1513,7 @@ function Users() {
       React.createElement('h2', null, 'Users'),
       React.createElement('button', { className: 'btn btn-primary', onClick: openNew }, '+ New User')
     ),
+    resetMsg ? React.createElement('div', { className: 'success-msg', style: { marginBottom: 16 } }, resetMsg) : null,
     list.length === 0 ? React.createElement('div', { className: 'empty' }, 'No users.') :
       React.createElement(DataTable, { columns: columns, data: list, defaultPageSize: 10 }),
     modalContent
@@ -1590,6 +1640,96 @@ function Tasks(props) {
   );
 }
 
+function SettingsPage() {
+  var sState = useState({}); var s = sState[0]; var setS = sState[1];
+  var msgState = useState(''); var msg = msgState[0]; var setMsg = msgState[1];
+  var loadState = useState(true); var load = loadState[0]; var setLoad = loadState[1];
+  var savingState = useState(false); var saving = savingState[0]; var setSaving = savingState[1];
+
+  useEffect(function() {
+    api('get_settings').then(function(d) {
+      setS(d); setLoad(false);
+    });
+  }, []);
+
+  function update(key, val) {
+    var c = Object.assign({}, s); c[key] = val; setS(c);
+  }
+
+  function save(ev) {
+    ev.preventDefault(); setMsg(''); setSaving(true);
+    api('save_settings', 'POST', s).then(function(d) {
+      setSaving(false);
+      if (d.ok) setMsg('Settings saved successfully'); else setMsg(d.error || 'Error saving');
+    });
+  }
+
+  if (load) return React.createElement('div', { className: 'page-card' }, 'Loading...');
+  return React.createElement('div', null,
+    React.createElement('div', { className: 'page-header', style: { alignItems: 'flex-start' } },
+      React.createElement('div', null,
+        React.createElement('h2', null, 'Settings'),
+        React.createElement('p', { style: { color: '#666', fontSize: 14 } }, 'Configure email and application settings')
+      )
+    ),
+    React.createElement('div', { className: 'page-card' },
+      msg ? React.createElement('div', { className: msg.indexOf('Error') !== -1 || msg.indexOf('error') !== -1 ? 'error' : 'success-msg', style: { marginBottom: 16 } }, msg) : null,
+      React.createElement('h3', { style: { marginBottom: 16 } }, 'SMTP Server Configuration'),
+      React.createElement('form', { onSubmit: save },
+        React.createElement('div', { className: 'form-group' },
+          React.createElement('label', null, 'SMTP Server'),
+          React.createElement('input', { value: s.smtp_server || '', onChange: function(ev) { update('smtp_server', ev.target.value); }, placeholder: 'smtp.example.com' })
+        ),
+        React.createElement('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 16px' } },
+          React.createElement('div', { className: 'form-group' },
+            React.createElement('label', null, 'SMTP Port'),
+            React.createElement('input', { value: s.smtp_port || '25', onChange: function(ev) { update('smtp_port', ev.target.value); }, placeholder: '25' })
+          ),
+          React.createElement('div', { className: 'form-group' },
+            React.createElement('label', null, 'Use SSL'),
+            React.createElement('select', { value: s.smtp_use_ssl || '0', onChange: function(ev) { update('smtp_use_ssl', ev.target.value); } },
+              React.createElement('option', { value: '0' }, 'No'),
+              React.createElement('option', { value: '1' }, 'Yes')
+            )
+          )
+        ),
+        React.createElement('div', { className: 'form-group' },
+          React.createElement('label', null, 'SMTP Username'),
+          React.createElement('input', { value: s.smtp_user || '', onChange: function(ev) { update('smtp_user', ev.target.value); }, placeholder: 'your@email.com' })
+        ),
+        React.createElement('div', { className: 'form-group' },
+          React.createElement('label', null, 'SMTP Password'),
+          React.createElement('input', { type: 'password', value: s.smtp_pass || '', onChange: function(ev) { update('smtp_pass', ev.target.value); }, placeholder: '********' })
+        ),
+        React.createElement('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 16px' } },
+          React.createElement('div', { className: 'form-group' },
+            React.createElement('label', null, 'From Email Address'),
+            React.createElement('input', { value: s.smtp_from_email || '', onChange: function(ev) { update('smtp_from_email', ev.target.value); }, placeholder: 'noreply@example.com' })
+          ),
+          React.createElement('div', { className: 'form-group' },
+            React.createElement('label', null, 'From Name'),
+            React.createElement('input', { value: s.smtp_from_name || '', onChange: function(ev) { update('smtp_from_name', ev.target.value); }, placeholder: 'Your App Name' })
+          )
+        ),
+        React.createElement('h3', { style: { marginBottom: 16, marginTop: 24 } }, 'Password Reset Email Template'),
+        React.createElement('p', { style: { fontSize: 13, color: '#666', marginBottom: 16 } }, 'Available placeholders: {{username}}, {{password}}, {{display_name}}'),
+        React.createElement('div', { className: 'form-group' },
+          React.createElement('label', null, 'Email Subject'),
+          React.createElement('input', { value: s.email_template_password_reset_subject || 'Your new password', onChange: function(ev) { update('email_template_password_reset_subject', ev.target.value); } })
+        ),
+        React.createElement('div', { className: 'form-group' },
+          React.createElement('label', null, 'Email Body'),
+          React.createElement('textarea', { rows: 8, value: s.email_template_password_reset_body || 'Hello {{display_name}},\n\nYour password has been reset.\n\nUsername: {{username}}\nPassword: {{password}}\n\nPlease change your password after logging in.', onChange: function(ev) { update('email_template_password_reset_body', ev.target.value); } })
+        ),
+        React.createElement('div', { style: { display: 'flex', gap: 8, marginTop: 16 } },
+          React.createElement('button', { className: 'btn btn-primary', disabled: saving }, saving ? 'Saving...' : 'Save Settings'),
+          React.createElement('button', { className: 'btn btn-secondary', type: 'button', onClick: function() { window.location.hash = '#/'; } }, 'Cancel')
+        )
+      )
+    )
+  );
+}
+
 function AuditLog(props) {
   var listState = useState([]); var list = listState[0]; var setList = listState[1];
   useEffect(function() { api('list_audit').then(setList); }, []);
@@ -1678,6 +1818,10 @@ function App() {
   var userState = useState(null); var user = userState[0]; var setUser = userState[1];
   var pageState = useState('dashboard'); var page = pageState[0]; var setPage = pageState[1];
   var loadState = useState(true); var loading = loadState[0]; var setLoading = loadState[1];
+  var showChangePwState = useState(false); var showChangePw = showChangePwState[0]; var setShowChangePw = showChangePwState[1];
+  var cpwFormState = useState({ current_password: '', new_password: '', confirm_password: '' }); var cpwForm = cpwFormState[0]; var setCpwForm = cpwFormState[1];
+  var cpwMsgState = useState(''); var cpwMsg = cpwMsgState[0]; var setCpwMsg = cpwMsgState[1];
+  var cpwLoadState = useState(false); var cpwLoad = cpwLoadState[0]; var setCpwLoad = cpwLoadState[1];
 
   useEffect(function() {
     api('checkauth').then(function(d) {
@@ -1696,6 +1840,22 @@ function App() {
     else if (type === 'deal') setPage('deals');
   }
 
+  function changePassword(ev) {
+    ev.preventDefault(); setCpwMsg(''); setCpwLoad(true);
+    if (cpwForm.new_password !== cpwForm.confirm_password) {
+      setCpwLoad(false); setCpwMsg('New passwords do not match'); return;
+    }
+    api('change_password', 'POST', { current_password: cpwForm.current_password, new_password: cpwForm.new_password }).then(function(d) {
+      setCpwLoad(false);
+      if (d.ok) {
+        setCpwMsg('Password changed successfully');
+        setCpwForm({ current_password: '', new_password: '', confirm_password: '' });
+      } else {
+        setCpwMsg(d.error || 'Error changing password');
+      }
+    });
+  }
+
   if (loading) return React.createElement('div', { className: 'empty', style: { minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' } }, 'Loading...');
   if (!user) return React.createElement(Login, { onLogin: setUser });
 
@@ -1709,12 +1869,14 @@ function App() {
   ];
   if (isAdmin) nav.push({ id: 'users', label: 'Users' });
   if (isAdmin) nav.push({ id: 'audit', label: 'Audit Log' });
+  if (isAdmin) nav.push({ id: 'settings', label: 'Settings' });
 
   var activePage = page.indexOf(':') !== -1 ? page.split(':')[0] : page;
 
   var pageComponents = { dashboard: Dashboard, contacts: Contacts, companies: Companies, deals: Deals, tasks: Tasks };
   if (isAdmin) pageComponents.users = Users;
   if (isAdmin) pageComponents.audit = AuditLog;
+  if (isAdmin) pageComponents.settings = SettingsPage;
 
   var content;
   if (page.indexOf('contact:') === 0) {
@@ -1753,12 +1915,31 @@ function App() {
         React.createElement('div', null, user.display_name, ' ',
           React.createElement('span', { className: 'role role-' + user.role }, user.role)
         ),
-        React.createElement('button', { onClick: logout }, 'Sign Out')
+        React.createElement('div', { style: { display: 'flex', gap: 8 } },
+          React.createElement('button', { onClick: function() { setShowChangePw(true); setCpwMsg(''); setCpwForm({ current_password: '', new_password: '', confirm_password: '' }); }, style: { fontSize: 12, padding: '4px 8px' } }, 'Change Password'),
+          React.createElement('button', { onClick: logout }, 'Sign Out')
+        )
       )
     ),
     React.createElement('div', { className: 'main' },
       content
-    )
+    ),
+    showChangePw ? React.createElement(Modal, { onClose: function() { setShowChangePw(false); } },
+      React.createElement('h3', null, 'Change Password'),
+      cpwMsg ? React.createElement('div', { className: cpwMsg.indexOf('success') !== -1 ? 'success-msg' : 'error', style: { marginBottom: 12 } }, cpwMsg) : null,
+      React.createElement('form', { onSubmit: changePassword },
+        React.createElement('label', null, 'Current Password'),
+        React.createElement('input', { type: 'password', value: cpwForm.current_password, onChange: function(e) { setCpwForm(Object.assign({}, cpwForm, { current_password: e.target.value })); }, required: true }),
+        React.createElement('label', null, 'New Password'),
+        React.createElement('input', { type: 'password', value: cpwForm.new_password, onChange: function(e) { setCpwForm(Object.assign({}, cpwForm, { new_password: e.target.value })); }, required: true, minLength: 4 }),
+        React.createElement('label', null, 'Confirm New Password'),
+        React.createElement('input', { type: 'password', value: cpwForm.confirm_password, onChange: function(e) { setCpwForm(Object.assign({}, cpwForm, { confirm_password: e.target.value })); }, required: true }),
+        React.createElement('div', { className: 'btn-row' },
+          React.createElement('button', { className: 'btn', type: 'button', onClick: function() { setShowChangePw(false); } }, 'Cancel'),
+          React.createElement('button', { className: 'btn btn-primary', disabled: cpwLoad }, cpwLoad ? 'Changing...' : 'Change Password')
+        )
+      )
+    ) : null
   );
 }
 

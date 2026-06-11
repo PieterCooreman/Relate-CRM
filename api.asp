@@ -229,6 +229,7 @@ Sub InitDB()
     conn.Execute "CREATE TABLE IF NOT EXISTS emails (id INTEGER PRIMARY KEY AUTOINCREMENT, contact_id INTEGER, deal_id INTEGER, user_id INTEGER, subject TEXT, body TEXT, direction TEXT DEFAULT 'outgoing', created_at TEXT DEFAULT (datetime('now')), FOREIGN KEY (contact_id) REFERENCES contacts(id), FOREIGN KEY (deal_id) REFERENCES deals(id), FOREIGN KEY (user_id) REFERENCES users(id))"
     conn.Execute "CREATE TABLE IF NOT EXISTS tasks (id INTEGER PRIMARY KEY AUTOINCREMENT, contact_id INTEGER, deal_id INTEGER, user_id INTEGER, title TEXT NOT NULL, due_date TEXT, completed INTEGER DEFAULT 0, created_at TEXT DEFAULT (datetime('now')), FOREIGN KEY (contact_id) REFERENCES contacts(id), FOREIGN KEY (deal_id) REFERENCES deals(id), FOREIGN KEY (user_id) REFERENCES users(id))"
     conn.Execute "CREATE TABLE IF NOT EXISTS audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, entity_type TEXT, entity_id INTEGER, action TEXT, details TEXT, created_at TEXT DEFAULT (datetime('now')), FOREIGN KEY (user_id) REFERENCES users(id))"
+    conn.Execute "CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)"
 
     Dim rs
     Set rs = conn.Execute("SELECT COUNT(*) AS cnt FROM users")
@@ -280,6 +281,82 @@ Function NVIntObj(val)
     Else
         NVIntObj = CInt(val)
     End If
+End Function
+
+Function GetSettingVal(key, defaultVal)
+    GetSettingVal = defaultVal
+    Dim conn, rs
+    On Error Resume Next
+    Set conn = OpenDB()
+    Set rs = conn.Execute("SELECT value FROM settings WHERE key=" & SQLEscape(key))
+    If Not rs.EOF Then
+        If Not IsNull(rs("value")) Then GetSettingVal = CStr(rs("value"))
+    End If
+    rs.Close
+    conn.Close
+    On Error GoTo 0
+End Function
+
+Function GenerateRandomPassword()
+    Dim chars, i, pw
+    chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%"
+    Randomize Timer
+    pw = ""
+    For i = 1 To 12
+        pw = pw & Mid(chars, Int(Rnd * Len(chars)) + 1, 1)
+    Next
+    GenerateRandomPassword = pw
+End Function
+
+Function TrySendEmail(toAddress, subject, body)
+    TrySendEmail = False
+    Dim smtpServer, smtpPort, smtpUser, smtpPass, useSSL, fromEmail, fromName
+    smtpServer = GetSettingVal("smtp_server", "")
+    smtpPort = GetSettingVal("smtp_port", "25")
+    smtpUser = GetSettingVal("smtp_user", "")
+    smtpPass = GetSettingVal("smtp_pass", "")
+    useSSL = GetSettingVal("smtp_use_ssl", "0")
+    fromEmail = GetSettingVal("smtp_from_email", "")
+    fromName = GetSettingVal("smtp_from_name", "")
+    If smtpServer = "" Then Exit Function
+    If toAddress = "" Then Exit Function
+    On Error Resume Next
+    Dim objEmail, objConfig
+    Set objEmail = Server.CreateObject("CDO.Message")
+    If Err.Number <> 0 Then
+        Err.Clear
+        On Error GoTo 0
+        Exit Function
+    End If
+    If fromName <> "" Then
+        objEmail.From = fromName & " <" & fromEmail & ">"
+    Else
+        objEmail.From = fromEmail
+    End If
+    objEmail.To = toAddress
+    objEmail.Subject = subject
+    objEmail.TextBody = body
+    Set objConfig = objEmail.Configuration
+    objConfig.Fields.Item("http://schemas.microsoft.com/cdo/configuration/sendusing") = 2
+    objConfig.Fields.Item("http://schemas.microsoft.com/cdo/configuration/smtpserver") = smtpServer
+    objConfig.Fields.Item("http://schemas.microsoft.com/cdo/configuration/smtpserverport") = CInt(smtpPort)
+    If useSSL = "1" Then
+        objConfig.Fields.Item("http://schemas.microsoft.com/cdo/configuration/smtpusessl") = True
+    End If
+    If smtpUser <> "" Then
+        objConfig.Fields.Item("http://schemas.microsoft.com/cdo/configuration/smtpauthenticate") = 1
+        objConfig.Fields.Item("http://schemas.microsoft.com/cdo/configuration/sendusername") = smtpUser
+        objConfig.Fields.Item("http://schemas.microsoft.com/cdo/configuration/sendpassword") = smtpPass
+    End If
+    objConfig.Fields.Update
+    objEmail.Send
+    If Err.Number = 0 Then
+        TrySendEmail = True
+    Else
+        Err.Clear
+    End If
+    Set objEmail = Nothing
+    On Error GoTo 0
 End Function
 
 ' --- USERS ---
@@ -1236,6 +1313,203 @@ Sub CheckDuplicates()
     End If
 End Sub
 
+' --- SETTINGS / EMAIL ---
+
+Sub GetSettings()
+    RequireAdmin
+    Dim conn, rs, result, first
+    Set conn = OpenDB()
+    Set rs = conn.Execute("SELECT key, value FROM settings ORDER BY key")
+    result = "{"
+    first = True
+    Do While Not rs.EOF
+        If Not first Then result = result & ","
+        first = False
+        result = result & """" & JS(CStr(rs("key"))) & """:""" & JS(NV(rs("value"))) & """"
+        rs.MoveNext
+    Loop
+    rs.Close
+    conn.Close
+    result = result & "}"
+    Response.Write result
+End Sub
+
+Sub SaveSettings()
+    RequireAdmin
+    RequireCSRF
+    Dim conn, keys, i, val
+    keys = Array("smtp_server", "smtp_port", "smtp_user", "smtp_pass", "smtp_use_ssl", "smtp_from_email", "smtp_from_name", "email_template_password_reset_subject", "email_template_password_reset_body")
+    Set conn = OpenDB()
+    For i = 0 To UBound(keys)
+        val = Request.Form(keys(i))
+        conn.Execute "DELETE FROM settings WHERE key=" & SQLEscape(keys(i))
+        If val <> "" Then
+            conn.Execute "INSERT INTO settings (key, value) VALUES (" & SQLEscape(keys(i)) & "," & SQLEscape(val) & ")"
+        End If
+    Next
+    conn.Close
+    Response.Write "{""ok"":true}"
+End Sub
+
+Sub ResetPassword()
+    RequireAdmin
+    RequireCSRF
+    Dim id, conn, rs, newPw, hashedPw, hasher, userEmail, userName, userDisplayName
+    id = Request.Form("id")
+    If id = "" Then
+        Response.Write "{""error"":""id required"",""code"":400}"
+        Exit Sub
+    End If
+    Set conn = OpenDB()
+    Set rs = conn.Execute("SELECT id, username, display_name, email FROM users WHERE id=" & CInt(id))
+    If rs.EOF Then
+        rs.Close
+        conn.Close
+        Response.Write "{""error"":""user not found"",""code"":404}"
+        Exit Sub
+    End If
+    userName = CStr(rs("username"))
+    userDisplayName = CStr(rs("display_name"))
+    userEmail = NV(rs("email"))
+    rs.Close
+    newPw = GenerateRandomPassword()
+    Set hasher = ASPPY.crypto
+    hashedPw = hasher.Hash(newPw)
+    conn.Execute "UPDATE users SET password=" & SQLEscape(hashedPw) & " WHERE id=" & CInt(id)
+    conn.Close
+    Dim emailSent
+    emailSent = False
+    If userEmail <> "" Then
+        Dim tplSubject, tplBody
+        tplSubject = GetSettingVal("email_template_password_reset_subject", "Your new password")
+        tplBody = GetSettingVal("email_template_password_reset_body", "Hello {{display_name}}," & vbCrLf & vbCrLf & "Your password has been reset." & vbCrLf & vbCrLf & "Username: {{username}}" & vbCrLf & "Password: {{password}}" & vbCrLf & vbCrLf & "Please change your password after logging in.")
+        tplSubject = Replace(tplSubject, "{{username}}", userName)
+        tplSubject = Replace(tplSubject, "{{password}}", newPw)
+        tplSubject = Replace(tplSubject, "{{display_name}}", userDisplayName)
+        tplBody = Replace(tplBody, "{{username}}", userName)
+        tplBody = Replace(tplBody, "{{password}}", newPw)
+        tplBody = Replace(tplBody, "{{display_name}}", userDisplayName)
+        emailSent = TrySendEmail(userEmail, tplSubject, tplBody)
+    End If
+    If emailSent Then
+        Response.Write "{""ok"":true}"
+    ElseIf userEmail = "" Then
+        Response.Write "{""ok"":true,""warning"":""No email address on file for this user. Please share the new password securely.""}"
+    Else
+        Response.Write "{""ok"":true,""warning"":""Email could not be sent. Please share the new password securely.""}"
+    End If
+End Sub
+
+Sub ForgotPassword()
+    Dim username, conn, rs, newPw, hashedPw, hasher, userEmail, userName, userDisplayName, userId, clientIP, fpAttempts, fpStored, tplSubject, tplBody, emailSent
+    clientIP = GetClientIP()
+    fpAttempts = 0
+    If Not IsEmpty(Application("fp_" & clientIP)) Then
+        fpStored = Application("fp_" & clientIP)
+        If IsArray(fpStored) Then
+            If Timer - fpStored(1) < 900 Then
+                fpAttempts = fpStored(0)
+            Else
+                Application.Lock
+                Application("fp_" & clientIP) = Array(0, Timer)
+                Application.UnLock
+                fpAttempts = 0
+            End If
+        End If
+    End If
+    If fpAttempts >= 3 Then
+        Response.Write "{""error"":""too many attempts, try again in 15 minutes"",""code"":429}"
+        Exit Sub
+    End If
+    username = Request.Form("username")
+    If username = "" Then
+        Response.Write "{""message"":""If your account exists, a new password has been sent to your email.""}"
+        Exit Sub
+    End If
+    Set conn = OpenDB()
+    Set rs = conn.Execute("SELECT id, username, display_name, email FROM users WHERE username=" & SQLEscape(username))
+    If rs.EOF Then
+        rs.Close
+        conn.Close
+        Application.Lock
+        Application("fp_" & clientIP) = Array(fpAttempts + 1, Timer)
+        Application.UnLock
+        Response.Write "{""message"":""If your account exists, a new password has been sent to your email.""}"
+        Exit Sub
+    End If
+    userId = rs("id")
+    userName = CStr(rs("username"))
+    userDisplayName = CStr(rs("display_name"))
+    userEmail = NV(rs("email"))
+    rs.Close
+    If userEmail = "" Then
+        conn.Close
+        Application.Lock
+        Application("fp_" & clientIP) = Array(fpAttempts + 1, Timer)
+        Application.UnLock
+        Response.Write "{""error"":""No email address configured for this account. Please contact your administrator.""}"
+        Exit Sub
+    End If
+    newPw = GenerateRandomPassword()
+    Set hasher = ASPPY.crypto
+    hashedPw = hasher.Hash(newPw)
+    conn.Execute "UPDATE users SET password=" & SQLEscape(hashedPw) & " WHERE id=" & CInt(userId)
+    conn.Close
+    Application.Lock
+    Application("fp_" & clientIP) = Array(0, Timer)
+    Application.UnLock
+    tplSubject = GetSettingVal("email_template_password_reset_subject", "Your new password")
+    tplBody = GetSettingVal("email_template_password_reset_body", "Hello {{display_name}}," & vbCrLf & vbCrLf & "Your password has been reset." & vbCrLf & vbCrLf & "Username: {{username}}" & vbCrLf & "Password: {{password}}" & vbCrLf & vbCrLf & "Please change your password after logging in.")
+    tplSubject = Replace(tplSubject, "{{username}}", userName)
+    tplSubject = Replace(tplSubject, "{{password}}", newPw)
+    tplSubject = Replace(tplSubject, "{{display_name}}", userDisplayName)
+    tplBody = Replace(tplBody, "{{username}}", userName)
+    tplBody = Replace(tplBody, "{{password}}", newPw)
+    tplBody = Replace(tplBody, "{{display_name}}", userDisplayName)
+    emailSent = TrySendEmail(userEmail, tplSubject, tplBody)
+    If emailSent Then
+        Response.Write "{""message"":""A new password has been sent to your email address.""}"
+    Else
+        Response.Write "{""error"":""Could not send email. Please contact your administrator.""}"
+    End If
+End Sub
+
+Sub ChangePassword()
+    RequireAuth
+    RequireCSRF
+    Dim currentPw, newPw, conn, rs, storedHash, hasher, hashedPw
+    currentPw = Request.Form("current_password")
+    newPw = Request.Form("new_password")
+    If currentPw = "" Or newPw = "" Then
+        Response.Write "{""error"":""Both current and new password are required"",""code"":400}"
+        Exit Sub
+    End If
+    If Len(newPw) < 4 Then
+        Response.Write "{""error"":""New password must be at least 4 characters"",""code"":400}"
+        Exit Sub
+    End If
+    Set conn = OpenDB()
+    Set rs = conn.Execute("SELECT password FROM users WHERE id=" & CInt(Session("user_id")))
+    If rs.EOF Then
+        rs.Close
+        conn.Close
+        Response.Write "{""error"":""user not found"",""code"":404}"
+        Exit Sub
+    End If
+    storedHash = CStr(rs("password"))
+    rs.Close
+    Set hasher = ASPPY.crypto
+    If Not hasher.Verify(currentPw, storedHash) Then
+        conn.Close
+        Response.Write "{""error"":""current password is incorrect"",""code"":400}"
+        Exit Sub
+    End If
+    hashedPw = hasher.Hash(newPw)
+    conn.Execute "UPDATE users SET password=" & SQLEscape(hashedPw) & " WHERE id=" & CInt(Session("user_id"))
+    conn.Close
+    Response.Write "{""ok"":true}"
+End Sub
+
 ' ============================================================
 ' SECTION 3: REQUEST ROUTING
 ' ============================================================
@@ -1313,6 +1587,16 @@ Select Case action
         DoSearch
     Case "check_duplicates"
         CheckDuplicates
+    Case "get_settings"
+        GetSettings
+    Case "save_settings"
+        SaveSettings
+    Case "reset_password"
+        ResetPassword
+    Case "forgot_password"
+        ForgotPassword
+    Case "change_password"
+        ChangePassword
     Case Else
         Response.Write "{""error"":""unknown action"",""code"":400}"
 End Select
