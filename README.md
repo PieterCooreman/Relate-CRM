@@ -111,7 +111,7 @@ A lightweight CRM application built with a Classic ASP backend and a React front
 
 | Username | Password | Role |
 |----------|----------|------|
-| `admin` | `admin` | Admin |
+| `admin` | `admin123!` | Admin |
 | `sales` | `admin` | User |
 
 ## Project Structure
