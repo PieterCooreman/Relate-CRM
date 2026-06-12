@@ -229,8 +229,8 @@ pre code { background: none; color: inherit; padding: 0; font-size: inherit; }
       <span>Relate Manual</span>
     </a>
     <div class="nav-actions">
-      <a href="https://github.com/PieterCooreman/relate" target="_blank" rel="noopener" class="nav-link">GitHub</a>
-      <a href="index.html" class="nav-link">ASPPY Docs</a>
+      <a href="https://github.com/PieterCooreman/Relate-CRM" target="_blank" rel="noopener" class="nav-link">GitHub</a>
+      <a href="https://github.com/PieterCooreman/ASPPY" target="_blank" rel="noopener" class="nav-link">ASPPY Docs</a>
       <button id="theme-toggle" class="theme-btn" aria-label="Toggle dark mode"><i class="bi bi-moon-stars-fill"></i></button>
       <button id="sidebar-toggle" class="sidebar-toggle-btn" aria-label="Toggle sidebar" aria-expanded="false"><i class="bi bi-list"></i></button>
     </div>
@@ -256,6 +256,7 @@ pre code { background: none; color: inherit; padding: 0; font-size: inherit; }
       <div class="section-label">Administration</div>
       <li><a href="#user-management">User Management</a></li>
       <li><a href="#audit-log">Audit Log</a></li>
+      <li><a href="#email-password">Email &amp; Password</a></li>
       <li><a href="#security">Security</a></li>
       <div class="section-label">Technical</div>
       <li><a href="#api-reference">API Reference</a></li>
@@ -274,7 +275,7 @@ pre code { background: none; color: inherit; padding: 0; font-size: inherit; }
 <p><strong>Relate</strong> is a lightweight, modern CRM (Customer Relationship Management) application built with a Classic ASP backend and a React 18 frontend, powered by the <a href="https://github.com/PieterCooreman/ASPPY" target="_blank">ASPPY</a> runtime.</p>
 
 <div class="alert-box alert-info">
-    <strong>Demo:</strong> <a href="https://relate.quickersite.com" target="_blank">relate.quickersite.com</a> &mdash; Login with <code>admin</code> / <code>admin123!</code>
+    <strong>Demo:</strong> <a href="https://relate.quickersite.com" target="_blank">relate.quickersite.com</a> &mdash; Login with <code>admin</code> / <code>admin</code>
 </div>
 
 <h2>Key Features</h2>
@@ -311,6 +312,18 @@ pre code { background: none; color: inherit; padding: 0; font-size: inherit; }
     <h4>Security</h4>
     <p>bcrypt hashing, cookie-based sessions, CSRF tokens, rate limiting, and SQL injection protection.</p>
   </div>
+  <div class="feature-card">
+    <h4>Email &amp; Password Reset</h4>
+    <p>Configurable SMTP, admin password reset, forgot password, and self-service password change.</p>
+  </div>
+  <div class="feature-card">
+    <h4>Audit Logging</h4>
+    <p>Tracks create, update, and delete actions on contacts, companies, and deals.</p>
+  </div>
+  <div class="feature-card">
+    <h4>Responsive Design</h4>
+    <p>Mobile-friendly layout with card-based tables, slide-out sidebar, and adaptive forms.</p>
+  </div>
 </div>
 
 <h2>Tech Stack</h2>
@@ -340,7 +353,7 @@ pre code { background: none; color: inherit; padding: 0; font-size: inherit; }
 <h3>Setup Steps</h3>
 <ol>
   <li><strong>Clone the repository:</strong>
-<pre><code>git clone https://github.com/PieterCooreman/relate.git
+<pre><code>git clone https://github.com/PieterCooreman/Relate-CRM.git
 cd relate</code></pre>
   </li>
   <li><strong>Clone ASPPY into the project:</strong>
@@ -393,6 +406,9 @@ cd relate</code></pre>
 <h2 id="login">Login &amp; Authentication</h2>
 <p>Open the app in your browser to see the login screen. Enter your username and password, then click <strong>Sign In</strong>.</p>
 
+<h3>Forgot Password</h3>
+<p>Click <strong>Forgot password?</strong> on the login screen. Enter your username and the system will email a new password to the email address on file. This is rate-limited to 3 attempts per 15 minutes per IP address.</p>
+
 <h3>Security Features</h3>
 <ul>
   <li><strong>Brute force protection:</strong> 5 failed attempts per IP within 15 minutes triggers a temporary lockout</li>
@@ -424,7 +440,7 @@ cd relate</code></pre>
 </ul>
 
 <h3>Recent Activity</h3>
-<p>A timeline of the most recent activities (calls, emails, notes, meetings, tasks) with user attribution and timestamps.</p>
+<p>A timeline of the most recent activities and audit events (calls, emails, notes, meetings, tasks, plus contact/company/deal create/update/delete actions) with user attribution and timestamps. Deal titles are clickable and open the edit deal modal.</p>
 
 <!-- ============================================================ -->
 <!-- CONTACTS -->
@@ -480,7 +496,8 @@ cd relate</code></pre>
   <thead><tr><th>Field</th><th>Description</th></tr></thead>
   <tbody>
     <tr><td>Name</td><td>Company name (required)</td></tr>
-    <tr><td>Address</td><td>Physical address</td></tr>
+    <tr><td>Address 1</td><td>Street address</td></tr>
+    <tr><td>Address 2</td><td>Suite, building, floor, or unit</td></tr>
     <tr><td>Phone</td><td>Phone number (clickable tel: link)</td></tr>
     <tr><td>Email</td><td>Email address (clickable mailto: link)</td></tr>
     <tr><td>Website</td><td>Website URL (clickable link)</td></tr>
@@ -491,9 +508,9 @@ cd relate</code></pre>
 <h3>Company Detail Page</h3>
 <p>Click on a company name to view:</p>
 <ul>
-  <li><strong>Company Info:</strong> Contact details with clickable links</li>
-  <li><strong>Contacts:</strong> All contacts at this company</li>
-  <li><strong>Deals:</strong> All deals associated with this company</li>
+  <li><strong>Company Info:</strong> Contact details with clickable links, address lines</li>
+  <li><strong>Contacts:</strong> All contacts at this company, with a + New Contact button for quick creation</li>
+  <li><strong>Deals:</strong> All deals associated with this company, with inline creation and editing</li>
   <li><strong>Notes:</strong> Additional information about the company</li>
 </ul>
 
@@ -639,25 +656,27 @@ cd relate</code></pre>
 
 <h3>Managing Users</h3>
 <ul>
-  <li><strong>Create:</strong> Click "+ New User", fill in username, password, display name, and role</li>
+  <li><strong>Create:</strong> Click "+ New User", fill in username, display name, email, password, and role</li>
   <li><strong>Edit:</strong> Click "Edit" on a user row. Leave password blank to keep the current password</li>
   <li><strong>Delete:</strong> Click "Del" on a user row (cannot delete your own account)</li>
+  <li><strong>Reset Password:</strong> Click "Reset PW" to generate a random password and email it to the user</li>
 </ul>
 
 <!-- ============================================================ -->
 <!-- AUDIT LOG -->
 <!-- ============================================================ -->
 <h2 id="audit-log">Audit Log</h2>
-<p><em>Admin only</em> &mdash; Track all changes made to entities in the system.</p>
+<p><em>Admin only</em> &mdash; Track all changes made to contacts, companies, and deals in the system.</p>
 
 <h3>Logged Actions</h3>
 <ul>
-  <li><strong>Create:</strong> When a new entity is created</li>
-  <li><strong>Update:</strong> When an entity is modified</li>
-  <li><strong>Delete:</strong> When an entity is deleted</li>
-  <li><strong>View:</strong> When an entity is viewed</li>
-  <li><strong>Export:</strong> When data is exported</li>
+  <li><strong>Create:</strong> When a contact, company, or deal is created</li>
+  <li><strong>Update:</strong> When a contact, company, or deal is modified</li>
+  <li><strong>Delete:</strong> When a contact, company, or deal is deleted (entity name/title captured before deletion)</li>
 </ul>
+
+<h3>Clickable Entities</h3>
+<p>In the Entity column, contact and company entries navigate to the detail page. Deal entries open the Edit Deal modal directly.</p>
 
 <h3>Audit Entry Fields</h3>
 <table>
@@ -699,6 +718,43 @@ cd relate</code></pre>
 <ul>
   <li>Content-Type headers set to application/json for API responses</li>
   <li>React automatically escapes output in the frontend</li>
+</ul>
+
+<!-- ============================================================ -->
+<!-- EMAIL & PASSWORD -->
+<!-- ============================================================ -->
+<h2 id="email-password">Email Configuration &amp; Password Reset</h2>
+
+<h3>Settings Page</h3>
+<p><em>Admin only</em> &mdash; Configure SMTP email settings and the password reset email template.</p>
+
+<h3>SMTP Configuration</h3>
+<table>
+  <thead><tr><th>Setting</th><th>Description</th><th>Default</th></tr></thead>
+  <tbody>
+    <tr><td>SMTP Server</td><td>Outgoing mail server hostname</td><td>&mdash;</td></tr>
+    <tr><td>SMTP Port</td><td>Server port (typically 25, 465, or 587)</td><td>25</td></tr>
+    <tr><td>Use SSL</td><td>Enable SSL/TLS encryption</td><td>No</td></tr>
+    <tr><td>SMTP Username</td><td>Authentication username</td><td>&mdash;</td></tr>
+    <tr><td>SMTP Password</td><td>Authentication password</td><td>&mdash;</td></tr>
+    <tr><td>From Email</td><td>Sender email address</td><td>&mdash;</td></tr>
+    <tr><td>From Name</td><td>Sender display name</td><td>&mdash;</td></tr>
+  </tbody>
+</table>
+
+<h3>Email Template</h3>
+<p>The password reset email template supports placeholders:</p>
+<ul>
+  <li><code>{{username}}</code> &mdash; The user's username</li>
+  <li><code>{{password}}</code> &mdash; The new generated password</li>
+  <li><code>{{display_name}}</code> &mdash; The user's display name</li>
+</ul>
+
+<h3>Password Reset Flows</h3>
+<ul>
+  <li><strong>Forgot Password:</strong> Available on the login screen. Enter your username and a new password will be emailed to you. Rate-limited to 3 attempts per 15 minutes.</li>
+  <li><strong>Admin Reset:</strong> Admins can click "Reset PW" in the Users table to generate a new password and email it to the user.</li>
+  <li><strong>Change Password:</strong> Click "My Account" in the sidebar, then "Change Password" to set a new password (requires current password).</li>
 </ul>
 
 <!-- ============================================================ -->
@@ -750,6 +806,12 @@ cd relate</code></pre>
     <tr><td><code>delete_user</code></td><td>POST</td><td>Admin</td><td>Yes</td><td>Delete user</td></tr>
     <tr><td><code>list_audit</code></td><td>GET</td><td>Admin</td><td>&mdash;</td><td>Audit log</td></tr>
     <tr><td><code>search</code></td><td>GET</td><td>Yes</td><td>&mdash;</td><td>Global search</td></tr>
+    <tr><td colspan="5" style="background:#f0f2ff;font-weight:600;">Settings &amp; Password</td></tr>
+    <tr><td><code>get_settings</code></td><td>GET</td><td>Admin</td><td>&mdash;</td><td>Get all settings</td></tr>
+    <tr><td><code>save_settings</code></td><td>POST</td><td>Admin</td><td>Yes</td><td>Save settings</td></tr>
+    <tr><td><code>reset_password</code></td><td>POST</td><td>Admin</td><td>Yes</td><td>Reset user password and email it</td></tr>
+    <tr><td><code>forgot_password</code></td><td>POST</td><td>&mdash;</td><td>&mdash;</td><td>Request password reset (rate-limited)</td></tr>
+    <tr><td><code>change_password</code></td><td>POST</td><td>Yes</td><td>Yes</td><td>Change own password</td></tr>
   </tbody>
 </table>
 
@@ -768,6 +830,7 @@ cd relate</code></pre>
     <tr><td>password</td><td>TEXT</td><td>NOT NULL (bcrypt hash)</td></tr>
     <tr><td>display_name</td><td>TEXT</td><td>NOT NULL</td></tr>
     <tr><td>role</td><td>TEXT</td><td>NOT NULL DEFAULT 'user'</td></tr>
+    <tr><td>email</td><td>TEXT</td><td>For password reset emails</td></tr>
     <tr><td>created_at</td><td>TEXT</td><td>DEFAULT datetime('now')</td></tr>
   </tbody>
 </table>
@@ -778,7 +841,8 @@ cd relate</code></pre>
   <tbody>
     <tr><td>id</td><td>INTEGER</td><td>PRIMARY KEY AUTOINCREMENT</td></tr>
     <tr><td>name</td><td>TEXT</td><td>NOT NULL</td></tr>
-    <tr><td>address</td><td>TEXT</td><td></td></tr>
+    <tr><td>address1</td><td>TEXT</td><td>Street address</td></tr>
+    <tr><td>address2</td><td>TEXT</td><td>Suite, building, floor, or unit</td></tr>
     <tr><td>phone</td><td>TEXT</td><td></td></tr>
     <tr><td>email</td><td>TEXT</td><td></td></tr>
     <tr><td>website</td><td>TEXT</td><td></td></tr>
@@ -888,11 +952,11 @@ cd relate</code></pre>
 ├── ASPPY/                  # ASPPY runtime (cloned separately)
 ├── www/
 │   ├── index.html          # Entry point (loads React from CDN)
-│   ├── script.js           # React application (~1765 lines)
+│   ├── script.js           # React application (~2140 lines)
 │   ├── style.css           # All styles
-│   ├── api.asp             # Backend API (~1320 lines)
+│   ├── api.asp             # Backend API (~1710 lines)
 │   ├── crm.sqlite          # SQLite database
-│   └── README.md           # Project README
+│   └── favicon             # Inline base64 PNG favicon
 ├── docs/                   # Documentation
 ├── seed.py                 # Database seeder
 ├── start_www.bat           # Windows startup script
@@ -932,7 +996,7 @@ cd relate</code></pre>
 </main>
 </div>
 <footer class="doc-footer">
-    <p>Relate CRM User Manual &middot; Built with <a href="https://github.com/PieterCooreman/ASPPY" target="_blank">ASPPY</a> &middot; <a href="https://github.com/PieterCooreman/relate" target="_blank">GitHub</a></p>
+    <p>Relate CRM User Manual &middot; Built with <a href="https://github.com/PieterCooreman/ASPPY" target="_blank">ASPPY</a> &middot; <a href="https://github.com/PieterCooreman/Relate-CRM" target="_blank">GitHub</a></p>
 </footer>
 
 <script>

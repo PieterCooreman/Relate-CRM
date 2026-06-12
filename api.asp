@@ -222,7 +222,7 @@ Sub InitDB()
     Set conn = OpenDB()
 
     conn.Execute "CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL UNIQUE, password TEXT NOT NULL, display_name TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'user', created_at TEXT DEFAULT (datetime('now')))"
-    conn.Execute "CREATE TABLE IF NOT EXISTS companies (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, address TEXT, phone TEXT, email TEXT, website TEXT, notes TEXT, created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now')))"
+    conn.Execute "CREATE TABLE IF NOT EXISTS companies (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, address1 TEXT, address2 TEXT, phone TEXT, email TEXT, website TEXT, notes TEXT, created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now')))"
     conn.Execute "CREATE TABLE IF NOT EXISTS contacts (id INTEGER PRIMARY KEY AUTOINCREMENT, first_name TEXT NOT NULL, last_name TEXT NOT NULL, email TEXT, phone TEXT, company_id INTEGER, title TEXT, notes TEXT, created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now')), FOREIGN KEY (company_id) REFERENCES companies(id))"
     conn.Execute "CREATE TABLE IF NOT EXISTS deals (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, value REAL DEFAULT 0, stage TEXT DEFAULT 'Lead', contact_id INTEGER, company_id INTEGER, notes TEXT, created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now')), FOREIGN KEY (contact_id) REFERENCES contacts(id), FOREIGN KEY (company_id) REFERENCES companies(id))"
     conn.Execute "CREATE TABLE IF NOT EXISTS activities (id INTEGER PRIMARY KEY AUTOINCREMENT, contact_id INTEGER, deal_id INTEGER, user_id INTEGER, activity_type TEXT NOT NULL, subject TEXT, description TEXT, created_at TEXT DEFAULT (datetime('now')), FOREIGN KEY (contact_id) REFERENCES contacts(id), FOREIGN KEY (deal_id) REFERENCES deals(id), FOREIGN KEY (user_id) REFERENCES users(id))"
@@ -231,16 +231,33 @@ Sub InitDB()
     conn.Execute "CREATE TABLE IF NOT EXISTS audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, entity_type TEXT, entity_id INTEGER, action TEXT, details TEXT, created_at TEXT DEFAULT (datetime('now')), FOREIGN KEY (user_id) REFERENCES users(id))"
     conn.Execute "CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)"
 
-    Dim rs
+    Dim rs, hasher, hashedpw
+    On Error Resume Next
+    conn.Execute "ALTER TABLE users ADD COLUMN email TEXT"
+    On Error GoTo 0
+
+    On Error Resume Next
+    conn.Execute "ALTER TABLE companies ADD COLUMN address1 TEXT"
+    conn.Execute "ALTER TABLE companies ADD COLUMN address2 TEXT"
+    On Error GoTo 0
+
     Set rs = conn.Execute("SELECT COUNT(*) AS cnt FROM users")
     If rs("cnt") = 0 Then
-        Dim hasher, hashedpw
         Set hasher = ASPPY.crypto
         hashedpw = hasher.Hash("admin")
         conn.Execute "INSERT INTO users (username, password, display_name, role) VALUES ('admin', " & SQLEscape(hashedpw) & ", 'Administrator', 'admin')"
     End If
     rs.Close
     conn.Close
+End Sub
+
+Sub LogAudit(conn, entityType, entityId, action, details)
+    Dim userId
+    userId = 0
+    On Error Resume Next
+    userId = Session("user_id")
+    On Error GoTo 0
+    conn.Execute "INSERT INTO audit_log (user_id, entity_type, entity_id, action, details) VALUES (" & userId & "," & SQLEscape(entityType) & "," & entityId & "," & SQLEscape(action) & "," & SQLEscape(details) & ")"
 End Sub
 
 Function SQLEscape(val)
@@ -320,42 +337,51 @@ Function TrySendEmail(toAddress, subject, body)
     fromName = GetSettingVal("smtp_from_name", "")
     If smtpServer = "" Then Exit Function
     If toAddress = "" Then Exit Function
+
+    Dim cdoMsg
     On Error Resume Next
-    Dim objEmail, objConfig
-    Set objEmail = Server.CreateObject("CDO.Message")
+
+    Set cdoMsg = Server.CreateObject("CDO.Message")
     If Err.Number <> 0 Then
         Err.Clear
         On Error GoTo 0
         Exit Function
     End If
-    If fromName <> "" Then
-        objEmail.From = fromName & " <" & fromEmail & ">"
-    Else
-        objEmail.From = fromEmail
-    End If
-    objEmail.To = toAddress
-    objEmail.Subject = subject
-    objEmail.TextBody = body
-    Set objConfig = objEmail.Configuration
-    objConfig.Fields.Item("http://schemas.microsoft.com/cdo/configuration/sendusing") = 2
-    objConfig.Fields.Item("http://schemas.microsoft.com/cdo/configuration/smtpserver") = smtpServer
-    objConfig.Fields.Item("http://schemas.microsoft.com/cdo/configuration/smtpserverport") = CInt(smtpPort)
+
+    Dim Flds
+    Set Flds = cdoMsg.Configuration.Fields
+
+    Flds.Item("http://schemas.microsoft.com/cdo/configuration/sendusing") = 2
+    Flds.Item("http://schemas.microsoft.com/cdo/configuration/smtpserver") = smtpServer
+    Flds.Item("http://schemas.microsoft.com/cdo/configuration/smtpserverport") = CInt(smtpPort)
     If useSSL = "1" Then
-        objConfig.Fields.Item("http://schemas.microsoft.com/cdo/configuration/smtpusessl") = True
+        Flds.Item("http://schemas.microsoft.com/cdo/configuration/smtpusessl") = True
     End If
     If smtpUser <> "" Then
-        objConfig.Fields.Item("http://schemas.microsoft.com/cdo/configuration/smtpauthenticate") = 1
-        objConfig.Fields.Item("http://schemas.microsoft.com/cdo/configuration/sendusername") = smtpUser
-        objConfig.Fields.Item("http://schemas.microsoft.com/cdo/configuration/sendpassword") = smtpPass
+        Flds.Item("http://schemas.microsoft.com/cdo/configuration/smtpauthenticate") = 1
+        Flds.Item("http://schemas.microsoft.com/cdo/configuration/sendusername") = smtpUser
+        Flds.Item("http://schemas.microsoft.com/cdo/configuration/sendpassword") = smtpPass
     End If
-    objConfig.Fields.Update
-    objEmail.Send
+    Flds.Update
+
+    If fromName <> "" Then
+        cdoMsg.From = fromName & " <" & fromEmail & ">"
+    Else
+        cdoMsg.From = fromEmail
+    End If
+    cdoMsg.To = toAddress
+    cdoMsg.Subject = subject
+    cdoMsg.TextBody = body
+    cdoMsg.Send
+
     If Err.Number = 0 Then
         TrySendEmail = True
     Else
         Err.Clear
     End If
-    Set objEmail = Nothing
+
+    Set cdoMsg = Nothing
+    Set Flds = Nothing
     On Error GoTo 0
 End Function
 
@@ -366,7 +392,7 @@ Sub ListUsers()
     Dim conn, rs, items(), i, row
     Set conn = OpenDB()
     Set rs = Server.CreateObject("ADODB.Recordset")
-    rs.Open "SELECT id, username, display_name, role, created_at FROM users ORDER BY username", conn, adOpenForwardOnly, adLockReadOnly
+    rs.Open "SELECT id, username, display_name, role, email, created_at FROM users ORDER BY username", conn, adOpenForwardOnly, adLockReadOnly
     i = 0
     Do While Not rs.EOF
         ReDim Preserve items(i)
@@ -375,6 +401,7 @@ Sub ListUsers()
         row.Add "username", NV(rs("username"))
         row.Add "display_name", NV(rs("display_name"))
         row.Add "role", NV(rs("role"))
+        row.Add "email", NV(rs("email"))
         row.Add "created_at", NV(rs("created_at"))
         Set items(i) = row
         i = i + 1
@@ -401,11 +428,12 @@ Sub AddUser()
     Set hasher = ASPPY.crypto
     hashedpw = hasher.Hash(pw)
     Set conn = OpenDB()
-    sql = "INSERT INTO users (username, password, display_name, role) VALUES (" & _
+    sql = "INSERT INTO users (username, password, display_name, role, email) VALUES (" & _
           SQLEscape(Request.Form("username")) & "," & _
           SQLEscape(hashedpw) & "," & _
           SQLEscape(Request.Form("display_name")) & "," & _
-          SQLEscape(Request.Form("role")) & ")"
+          SQLEscape(Request.Form("role")) & "," & _
+          SQLEscape(Request.Form("email")) & ")"
     conn.Execute sql
     Dim rs
     Set rs = conn.Execute("SELECT last_insert_rowid() AS newid")
@@ -430,9 +458,9 @@ Sub UpdateUser()
     If pw <> "" Then
         Set hasher = ASPPY.crypto
         hashedpw = hasher.Hash(pw)
-        sql = "UPDATE users SET username=" & SQLEscape(Request.Form("username")) & ",password=" & SQLEscape(hashedpw) & ",display_name=" & SQLEscape(Request.Form("display_name")) & ",role=" & SQLEscape(Request.Form("role")) & " WHERE id=" & CInt(id)
+        sql = "UPDATE users SET username=" & SQLEscape(Request.Form("username")) & ",password=" & SQLEscape(hashedpw) & ",display_name=" & SQLEscape(Request.Form("display_name")) & ",role=" & SQLEscape(Request.Form("role")) & ",email=" & SQLEscape(Request.Form("email")) & " WHERE id=" & CInt(id)
     Else
-        sql = "UPDATE users SET username=" & SQLEscape(Request.Form("username")) & ",display_name=" & SQLEscape(Request.Form("display_name")) & ",role=" & SQLEscape(Request.Form("role")) & " WHERE id=" & CInt(id)
+        sql = "UPDATE users SET username=" & SQLEscape(Request.Form("username")) & ",display_name=" & SQLEscape(Request.Form("display_name")) & ",role=" & SQLEscape(Request.Form("role")) & ",email=" & SQLEscape(Request.Form("email")) & " WHERE id=" & CInt(id)
     End If
     conn.Execute sql
     conn.Close
@@ -465,14 +493,15 @@ Sub ListCompanies()
     Dim conn, rs, items(), i, row
     Set conn = OpenDB()
     Set rs = Server.CreateObject("ADODB.Recordset")
-    rs.Open "SELECT id, name, address, phone, email, website, notes, created_at, updated_at FROM companies ORDER BY name", conn, adOpenForwardOnly, adLockReadOnly
+    rs.Open "SELECT id, name, address1, address2, phone, email, website, notes, created_at, updated_at FROM companies ORDER BY name", conn, adOpenForwardOnly, adLockReadOnly
     i = 0
     Do While Not rs.EOF
         ReDim Preserve items(i)
         Set row = Server.CreateObject("Scripting.Dictionary")
         row.Add "id", rs("id")
         row.Add "name", NV(rs("name"))
-        row.Add "address", NV(rs("address"))
+        row.Add "address1", NV(rs("address1"))
+        row.Add "address2", NV(rs("address2"))
         row.Add "phone", NV(rs("phone"))
         row.Add "email", NV(rs("email"))
         row.Add "website", NV(rs("website"))
@@ -497,9 +526,10 @@ Sub AddCompany()
     RequireCSRF
     Dim conn, sql
     Set conn = OpenDB()
-    sql = "INSERT INTO companies (name, address, phone, email, website, notes) VALUES (" & _
+    sql = "INSERT INTO companies (name, address1, address2, phone, email, website, notes) VALUES (" & _
           SQLEscape(Request.Form("name")) & "," & _
-          SQLEscape(Request.Form("address")) & "," & _
+          SQLEscape(Request.Form("address1")) & "," & _
+          SQLEscape(Request.Form("address2")) & "," & _
           SQLEscape(Request.Form("phone")) & "," & _
           SQLEscape(Request.Form("email")) & "," & _
           SQLEscape(Request.Form("website")) & "," & _
@@ -510,6 +540,7 @@ Sub AddCompany()
     Dim newId
     newId = rs("newid")
     rs.Close
+    LogAudit conn, "company", newId, "create", Request.Form("name")
     conn.Close
     Response.Write "{""ok"":true,""id"":" & newId & "}"
 End Sub
@@ -526,13 +557,15 @@ Sub UpdateCompany()
     Set conn = OpenDB()
     conn.Execute "UPDATE companies SET " & _
           "name=" & SQLEscape(Request.Form("name")) & "," & _
-          "address=" & SQLEscape(Request.Form("address")) & "," & _
+          "address1=" & SQLEscape(Request.Form("address1")) & "," & _
+          "address2=" & SQLEscape(Request.Form("address2")) & "," & _
           "phone=" & SQLEscape(Request.Form("phone")) & "," & _
           "email=" & SQLEscape(Request.Form("email")) & "," & _
           "website=" & SQLEscape(Request.Form("website")) & "," & _
           "notes=" & SQLEscape(Request.Form("notes")) & "," & _
           "updated_at=datetime('now') " & _
           "WHERE id=" & CInt(id)
+    LogAudit conn, "company", id, "update", Request.Form("name")
     conn.Close
     Response.Write "{""ok"":true}"
 End Sub
@@ -540,14 +573,21 @@ End Sub
 Sub DeleteCompany()
     RequireAuth
     RequireCSRF
-    Dim id, conn
+    Dim id, conn, rsName, entityName
     id = Request.Form("id")
     If id = "" Then
         Response.Write "{""error"":""id required"",""code"":400}"
         Exit Sub
     End If
-    On Error Resume Next
     Set conn = OpenDB()
+    Set rsName = conn.Execute("SELECT name FROM companies WHERE id=" & CInt(id))
+    If Not rsName.EOF Then
+        entityName = NV(rsName("name"))
+    Else
+        entityName = "company #" & id
+    End If
+    rsName.Close
+    On Error Resume Next
     conn.Execute "UPDATE contacts SET company_id=NULL WHERE company_id=" & CInt(id)
     conn.Execute "UPDATE deals SET company_id=NULL WHERE company_id=" & CInt(id)
     conn.Execute "DELETE FROM companies WHERE id=" & CInt(id)
@@ -558,6 +598,7 @@ Sub DeleteCompany()
         Exit Sub
     End If
     On Error GoTo 0
+    LogAudit conn, "company", id, "delete", entityName
     conn.Close
     Response.Write "{""ok"":true}"
 End Sub
@@ -645,6 +686,7 @@ Sub AddContact()
     Dim newId
     newId = rs("newid")
     rs.Close
+    LogAudit conn, "contact", newId, "create", Request.Form("first_name") & " " & Request.Form("last_name")
     conn.Close
     Response.Write "{""ok"":true,""id"":" & newId & "}"
 End Sub
@@ -670,6 +712,7 @@ Sub UpdateContact()
           "notes=" & SQLEscape(Request.Form("notes")) & "," & _
           "updated_at=datetime('now') " & _
           "WHERE id=" & CInt(id)
+    LogAudit conn, "contact", id, "update", Request.Form("first_name") & " " & Request.Form("last_name")
     conn.Close
     Response.Write "{""ok"":true}"
 End Sub
@@ -677,14 +720,21 @@ End Sub
 Sub DeleteContact()
     RequireAuth
     RequireCSRF
-    Dim id, conn
+    Dim id, conn, rsName, entityName
     id = Request.Form("id")
     If id = "" Then
         Response.Write "{""error"":""id required"",""code"":400}"
         Exit Sub
     End If
-    On Error Resume Next
     Set conn = OpenDB()
+    Set rsName = conn.Execute("SELECT first_name, last_name FROM contacts WHERE id=" & CInt(id))
+    If Not rsName.EOF Then
+        entityName = NV(rsName("first_name")) & " " & NV(rsName("last_name"))
+    Else
+        entityName = "contact #" & id
+    End If
+    rsName.Close
+    On Error Resume Next
     conn.Execute "UPDATE deals SET contact_id=NULL WHERE contact_id=" & CInt(id)
     conn.Execute "DELETE FROM contacts WHERE id=" & CInt(id)
     If Err.Number <> 0 Then
@@ -694,6 +744,7 @@ Sub DeleteContact()
         Exit Sub
     End If
     On Error GoTo 0
+    LogAudit conn, "contact", id, "delete", entityName
     conn.Close
     Response.Write "{""ok"":true}"
 End Sub
@@ -761,6 +812,7 @@ Sub AddDeal()
     Dim newId
     newId = rs("newid")
     rs.Close
+    LogAudit conn, "deal", newId, "create", Request.Form("title")
     conn.Close
     Response.Write "{""ok"":true,""id"":" & newId & "}"
 End Sub
@@ -786,6 +838,7 @@ Sub UpdateDeal()
           "notes=" & SQLEscape(Request.Form("notes")) & "," & _
           "updated_at=datetime('now') " & _
           "WHERE id=" & CInt(id)
+    LogAudit conn, "deal", id, "update", Request.Form("title")
     conn.Close
     Response.Write "{""ok"":true}"
 End Sub
@@ -793,14 +846,21 @@ End Sub
 Sub DeleteDeal()
     RequireAuth
     RequireCSRF
-    Dim id, conn
+    Dim id, conn, rsName, entityName
     id = Request.Form("id")
     If id = "" Then
         Response.Write "{""error"":""id required"",""code"":400}"
         Exit Sub
     End If
-    On Error Resume Next
     Set conn = OpenDB()
+    Set rsName = conn.Execute("SELECT title FROM deals WHERE id=" & CInt(id))
+    If Not rsName.EOF Then
+        entityName = NV(rsName("title"))
+    Else
+        entityName = "deal #" & id
+    End If
+    rsName.Close
+    On Error Resume Next
     conn.Execute "DELETE FROM deals WHERE id=" & CInt(id)
     If Err.Number <> 0 Then
         Response.Write "{""error"":""" & JS(Err.Description) & """,""code"":500}"
@@ -809,6 +869,7 @@ Sub DeleteDeal()
         Exit Sub
     End If
     On Error GoTo 0
+    LogAudit conn, "deal", id, "delete", entityName
     conn.Close
     Response.Write "{""ok"":true}"
 End Sub
@@ -860,23 +921,68 @@ Sub GetDashboard()
     Loop
     rs.Close
 
-    Dim recentItems(), ri, recentRow
+    Dim recentItems(), ri, recentRow, hasDeal, rc, rContactId, rCompanyId, rsC, rsCo
     Set rs = Server.CreateObject("ADODB.Recordset")
-    rs.Open "SELECT a.id, a.contact_id, a.deal_id, a.user_id, a.activity_type, a.subject, a.description, a.created_at, u.display_name " & _
-          "FROM activities a LEFT JOIN users u ON a.user_id = u.id ORDER BY a.created_at DESC LIMIT 10", conn, adOpenForwardOnly, adLockReadOnly
+    rs.Open "SELECT * FROM (" & _
+          "SELECT a.id, a.user_id, a.activity_type AS label, a.subject AS details_text, a.description, a.created_at, a.contact_id, a.deal_id, " & _
+          "c.first_name, c.last_name, c.company_id, co.name AS company_name, " & _
+          "d.title AS deal_title, d.contact_id AS deal_contact_id, d.company_id AS deal_company_id, " & _
+          "dc.first_name AS dc_first, dc.last_name AS dc_last, dco.name AS dco_name, u.display_name " & _
+          "FROM activities a " & _
+          "LEFT JOIN users u ON a.user_id = u.id " & _
+          "LEFT JOIN contacts c ON a.contact_id = c.id " & _
+          "LEFT JOIN companies co ON c.company_id = co.id " & _
+          "LEFT JOIN deals d ON a.deal_id = d.id " & _
+          "LEFT JOIN contacts dc ON d.contact_id = dc.id " & _
+          "LEFT JOIN companies dco ON d.company_id = dco.id " & _
+          "UNION ALL " & _
+          "SELECT al.id, al.user_id, al.entity_type || ' ' || al.action AS label, al.details AS details_text, NULL AS description, al.created_at, " & _
+          "CASE WHEN al.entity_type='contact' THEN al.entity_id ELSE NULL END AS contact_id, " & _
+          "CASE WHEN al.entity_type='deal' THEN al.entity_id ELSE NULL END AS deal_id, " & _
+          "CASE WHEN al.entity_type='contact' THEN ct.first_name ELSE NULL END, " & _
+          "CASE WHEN al.entity_type='contact' THEN ct.last_name ELSE NULL END, " & _
+          "CASE WHEN al.entity_type='company' THEN al.entity_id ELSE NULL END AS company_id, " & _
+          "CASE WHEN al.entity_type='company' THEN co2.name ELSE NULL END AS company_name, " & _
+          "CASE WHEN al.entity_type='deal' THEN dl.title ELSE NULL END AS deal_title, " & _
+          "CASE WHEN al.entity_type='deal' THEN dl.contact_id ELSE NULL END AS deal_contact_id, " & _
+          "CASE WHEN al.entity_type='deal' THEN dl.company_id ELSE NULL END AS deal_company_id, " & _
+          "CASE WHEN al.entity_type='deal' THEN ct2.first_name ELSE NULL END AS dc_first, " & _
+          "CASE WHEN al.entity_type='deal' THEN ct2.last_name ELSE NULL END AS dc_last, " & _
+          "CASE WHEN al.entity_type='deal' THEN co3.name ELSE NULL END AS dco_name, u2.display_name " & _
+          "FROM audit_log al " & _
+          "LEFT JOIN users u2 ON al.user_id = u2.id " & _
+          "LEFT JOIN contacts ct ON al.entity_type='contact' AND al.entity_id=ct.id " & _
+          "LEFT JOIN companies co2 ON al.entity_type='company' AND al.entity_id=co2.id " & _
+          "LEFT JOIN deals dl ON al.entity_type='deal' AND al.entity_id=dl.id " & _
+          "LEFT JOIN contacts ct2 ON al.entity_type='deal' AND dl.contact_id=ct2.id " & _
+          "LEFT JOIN companies co3 ON al.entity_type='deal' AND dl.company_id=co3.id" & _
+          ") ORDER BY created_at DESC LIMIT 10", conn, adOpenForwardOnly, adLockReadOnly
     ri = 0
     Do While Not rs.EOF
         ReDim Preserve recentItems(ri)
         Set recentRow = Server.CreateObject("Scripting.Dictionary")
         recentRow.Add "id", rs("id")
-        recentRow.Add "contact_id", NVIntObj(rs("contact_id"))
         recentRow.Add "deal_id", NVIntObj(rs("deal_id"))
         recentRow.Add "user_id", NVIntObj(rs("user_id"))
-        recentRow.Add "activity_type", NV(rs("activity_type"))
-        recentRow.Add "subject", NV(rs("subject"))
+        recentRow.Add "activity_type", NV(rs("label"))
+        recentRow.Add "subject", NV(rs("details_text"))
         recentRow.Add "description", NV(rs("description"))
         recentRow.Add "display_name", NV(rs("display_name"))
         recentRow.Add "created_at", NV(rs("created_at"))
+        recentRow.Add "deal_title", NV(rs("deal_title"))
+
+        hasDeal = (Not IsNull(rs("deal_id")))
+        If hasDeal Then
+            recentRow.Add "contact_id", NVIntObj(rs("deal_contact_id"))
+            recentRow.Add "company_id", NVIntObj(rs("deal_company_id"))
+            recentRow.Add "contact_name", NV(rs("dc_first")) & " " & NV(rs("dc_last"))
+            recentRow.Add "company_name", NV(rs("dco_name"))
+        Else
+            recentRow.Add "contact_id", NVIntObj(rs("contact_id"))
+            recentRow.Add "company_id", NVIntObj(rs("company_id"))
+            recentRow.Add "contact_name", NV(rs("first_name")) & " " & NV(rs("last_name"))
+            recentRow.Add "company_name", NV(rs("company_name"))
+        End If
         Set recentItems(ri) = recentRow
         ri = ri + 1
         rs.MoveNext

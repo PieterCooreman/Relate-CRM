@@ -75,10 +75,14 @@ function parseCSV(text) {
 }
 
 function Modal(props) {
+  var inner = props.children;
+  if (props.onSubmit) {
+    inner = React.createElement('form', { onSubmit: function(e) { e.preventDefault(); props.onSubmit(); } }, inner);
+  }
   return React.createElement('div', { className: 'modal-overlay' },
     React.createElement('div', { className: 'modal' },
       React.createElement('button', { className: 'modal-close', onClick: props.onClose }, '\u00D7'),
-      props.children
+      inner
     )
   );
 }
@@ -182,6 +186,14 @@ function DataTable(props) {
   var pageSize = pageSizeState[0]; var setPageSize = pageSizeState[1];
   var selState = useState({});
   var sel = selState[0]; var setSel = selState[1];
+  var mobileState = useState(window.innerWidth <= 768);
+  var isMobile = mobileState[0]; var setMobile = mobileState[1];
+
+  useEffect(function() {
+    function checkMobile() { setMobile(window.innerWidth <= 768); }
+    window.addEventListener('resize', checkMobile);
+    return function() { window.removeEventListener('resize', checkMobile); };
+  }, []);
 
   var filtered = useMemo(function() {
     if (!search) return data;
@@ -330,16 +342,43 @@ function DataTable(props) {
     );
   }
 
-  return React.createElement('div', null,
-    React.createElement('div', { className: 'dt-controls' },
-      React.createElement('input', { className: 'dt-search', placeholder: 'Search...', value: search, onChange: function(e) { setSearch(e.target.value); } }),
-      React.createElement('select', { className: 'dt-pagesize', value: pageSize, onChange: function(e) { setPageSize(Number(e.target.value)); } },
-        [10, 25, 50, 100].map(function(n) {
-          return React.createElement('option', { key: n, value: n }, n + ' / page');
-        })
-      ),
-      React.createElement('div', { className: 'dt-info' }, infoText)
+  var controls = React.createElement('div', { className: 'dt-controls' },
+    React.createElement('input', { className: 'dt-search', placeholder: 'Search...', value: search, onChange: function(e) { setSearch(e.target.value); } }),
+    React.createElement('select', { className: 'dt-pagesize', value: pageSize, onChange: function(e) { setPageSize(Number(e.target.value)); } },
+      [10, 25, 50, 100].map(function(n) {
+        return React.createElement('option', { key: n, value: n }, n + ' / page');
+      })
     ),
+    React.createElement('div', { className: 'dt-info' }, infoText)
+  );
+
+  if (isMobile) {
+    var cards = paged.length === 0 ? React.createElement('div', { className: 'dt-empty' }, 'No results') :
+      paged.map(function(row, i) {
+        var visibleCols = columns.filter(function(c) { return c.key !== 'actions'; });
+        var fields = visibleCols.map(function(c) {
+          return React.createElement('div', { key: c.key, className: 'dt-card-field' },
+            React.createElement('span', { className: 'dt-card-label' }, c.label),
+            React.createElement('span', { className: 'dt-card-value' },
+              c.render ? c.render(row) : (c.accessor ? c.accessor(row) : '')
+            )
+          );
+        });
+        var actionCol = columns.find(function(c) { return c.key === 'actions'; });
+        var actions = actionCol && actionCol.render ? React.createElement('div', { className: 'dt-card-actions' }, actionCol.render(row)) : null;
+        var checkbox = onSelectionChange ? React.createElement('div', { className: 'dt-card-check' },
+          React.createElement('input', { type: 'checkbox', checked: !!sel[row.id], onChange: function() { toggleSel(row.id); } })
+        ) : null;
+        return React.createElement('div', { key: row.id || i, className: 'dt-card' },
+          React.createElement('div', { className: 'dt-card-body' }, checkbox, fields),
+          actions
+        );
+      });
+    return React.createElement('div', null, controls, cards, pager);
+  }
+
+  return React.createElement('div', null,
+    controls,
     React.createElement('table', null,
       React.createElement('thead', null, React.createElement('tr', null, ths)),
       React.createElement('tbody', null, rows)
@@ -413,11 +452,30 @@ function Login(props) {
   );
 }
 
-function Dashboard() {
+function Dashboard(props) {
   var dState = useState(null); var d = dState[0]; var setD = dState[1];
+  var dealModalState = useState(null); var dealModal = dealModalState[0]; var setDealModal = dealModalState[1];
+  var dealFormState = useState(emptyDeal); var dealForm = dealFormState[0]; var setDealForm = dealFormState[1];
+  var contactsState = useState([]); var contacts = contactsState[0]; var setContacts = contactsState[1];
+  var companiesState = useState([]); var companies = companiesState[0]; var setCompanies = companiesState[1];
   useEffect(function() { api('dashboard').then(setD); }, []);
   if (!d) return React.createElement('div', { className: 'empty' }, 'Loading...');
   if (d.error) return React.createElement('div', { className: 'empty' }, 'Error: ' + d.error);
+
+  function openDeal(dealId) {
+    api('list_deals').then(function(deals) {
+      var deal = deals.find(function(dd) { return dd.id == dealId; });
+      if (deal) {
+        setDealForm({ title: deal.title, value: deal.value, stage: deal.stage, contact_id: deal.contact_id || '', company_id: deal.company_id || '', notes: deal.notes || '' });
+        setDealModal(deal);
+        api('list_contacts').then(setContacts);
+        api('list_companies').then(setCompanies);
+      }
+    });
+  }
+  function saveDeal() {
+    api('update_deal', 'POST', Object.assign({}, dealForm, { id: dealModal.id })).then(function() { setDealModal(null); api('dashboard').then(setD); });
+  }
 
   var totalVal = d.total_value || 0;
   var pipeline = d.pipeline || [];
@@ -482,15 +540,29 @@ function Dashboard() {
     )
   );
 
-  var activityIcon = { call: '\uD83D\uDCDE', email: '\u2709', note: '\uD83D\uDCDD', meeting: '\uD83D\uDCC5', task: '\u2611' };
+  var activityIcon = { call: '\uD83D\uDCDE', email: '\u2709', note: '\uD83D\uDCDD', meeting: '\uD83D\uDCC5', task: '\u2611', 'contact create': '\uD83D\uDC64', 'contact update': '\uD83D\uDC64', 'contact delete': '\uD83D\uDC64', 'company create': '\uD83C\uDFE2', 'company update': '\uD83C\uDFE2', 'company delete': '\uD83C\uDFE2', 'deal create': '\uD83D\uDCB0', 'deal update': '\uD83D\uDCB0', 'deal delete': '\uD83D\uDCB0' };
 
   var recentList = recent.length === 0 ? React.createElement('div', { className: 'empty' }, 'No recent activities') :
     React.createElement('div', { className: 'timeline' },
       recent.map(function(a) {
+        var contextParts = [];
+        if (a.contact_name) {
+          contextParts.push(React.createElement('span', { key: 'c', style: { cursor: 'pointer', color: '#667eea' }, onClick: function() { props.onNavigate('contact:' + a.contact_id); } }, a.contact_name));
+        }
+        if (a.company_name) {
+          contextParts.push(React.createElement('span', { key: 'co', style: { cursor: 'pointer', color: '#667eea' }, onClick: function() { props.onNavigate('company:' + a.company_id); } }, a.company_name));
+        }
+        if (a.deal_title) contextParts.push(React.createElement('span', { key: 'd', style: { cursor: 'pointer', color: '#667eea' }, onClick: function() { openDeal(a.deal_id); } }, a.deal_title));
+        var contextChildren = [];
+        for (var ci = 0; ci < contextParts.length; ci++) {
+          if (ci > 0) contextChildren.push(' \u00B7 ');
+          contextChildren.push(contextParts[ci]);
+        }
         return React.createElement('div', { key: a.id, className: 'timeline-item' },
           React.createElement('div', { className: 'ti-type' }, activityIcon[a.activity_type] || '', ' ', a.activity_type),
           React.createElement('div', { className: 'ti-subject' }, a.subject || ''),
           a.description ? React.createElement('div', { className: 'ti-desc' }, a.description) : null,
+          contextParts.length > 0 ? React.createElement('div', { className: 'ti-desc', style: { color: '#667eea', fontSize: 11 } }, contextChildren) : null,
           React.createElement('div', { className: 'ti-meta' }, a.display_name, ' \u00B7 ', a.created_at)
         );
       })
@@ -508,7 +580,29 @@ function Dashboard() {
     ),
     React.createElement('div', { className: 'charts' }, pipelineChart, pieChart),
     React.createElement('h3', null, 'Recent Activity'),
-    recentList
+    recentList,
+    dealModal ? React.createElement(Modal, { onClose: function() { setDealModal(null); }, onSubmit: saveDeal },
+      React.createElement('h3', null, 'Edit Deal'),
+      React.createElement('label', null, 'Title'), React.createElement('input', { required: true, value: dealForm.title, onChange: function(e) { setDealForm(Object.assign({}, dealForm, { title: e.target.value })); } }),
+      React.createElement('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 16px' } },
+        React.createElement('div', null, React.createElement('label', null, 'Value ($)'), React.createElement('input', { type: 'number', value: dealForm.value, onChange: function(e) { setDealForm(Object.assign({}, dealForm, { value: e.target.value })); } })),
+        React.createElement('div', null,
+          React.createElement('label', null, 'Stage'),
+          React.createElement('select', { value: dealForm.stage, onChange: function(e) { setDealForm(Object.assign({}, dealForm, { stage: e.target.value })); } },
+            STAGES.map(function(s) { return React.createElement('option', { key: s }, s); })
+          )
+        )
+      ),
+      React.createElement('label', null, 'Contact'),
+      React.createElement(SearchableSelect, { value: dealForm.contact_id, onChange: function(v) { setDealForm(Object.assign({}, dealForm, { contact_id: v })); }, placeholder: 'Search contacts...', options: contacts.map(function(c) { return { value: c.id, label: c.last_name + ', ' + c.first_name }; }) }),
+      React.createElement('label', null, 'Company'),
+      React.createElement(SearchableSelect, { value: dealForm.company_id, onChange: function(v) { setDealForm(Object.assign({}, dealForm, { company_id: v })); }, placeholder: 'Search companies...', options: companies.map(function(c) { return { value: c.id, label: c.name }; }) }),
+      React.createElement('label', null, 'Notes'), React.createElement('textarea', { value: dealForm.notes, onChange: function(e) { setDealForm(Object.assign({}, dealForm, { notes: e.target.value })); } }),
+      React.createElement('div', { className: 'btn-row' },
+        React.createElement('button', { className: 'btn', onClick: function() { setDealModal(null); } }, 'Cancel'),
+        React.createElement('button', { className: 'btn btn-primary', type: 'submit' }, 'Update')
+      )
+    ) : null
   );
 }
 
@@ -797,14 +891,16 @@ function ContactDetailPage(props) {
           )
         )
     ),
-    editContact ? React.createElement(Modal, { onClose: function() { setEditContact(false); } },
+    editContact ? React.createElement(Modal, { onClose: function() { setEditContact(false); }, onSubmit: saveContact },
       React.createElement('h3', null, 'Edit Contact'),
       React.createElement('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 16px' } },
-        React.createElement('div', null, React.createElement('label', null, 'First Name'), React.createElement('input', { value: contactForm.first_name, onChange: function(e) { setContactForm(Object.assign({}, contactForm, { first_name: e.target.value })); } })),
-        React.createElement('div', null, React.createElement('label', null, 'Last Name'), React.createElement('input', { value: contactForm.last_name, onChange: function(e) { setContactForm(Object.assign({}, contactForm, { last_name: e.target.value })); } }))
+        React.createElement('div', null, React.createElement('label', null, 'First Name'), React.createElement('input', { required: true, value: contactForm.first_name, onChange: function(e) { setContactForm(Object.assign({}, contactForm, { first_name: e.target.value })); } })),
+        React.createElement('div', null, React.createElement('label', null, 'Last Name'), React.createElement('input', { required: true, value: contactForm.last_name, onChange: function(e) { setContactForm(Object.assign({}, contactForm, { last_name: e.target.value })); } }))
       ),
       React.createElement('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 16px' } },
-        React.createElement('div', null, React.createElement('label', null, 'Email'), React.createElement('input', { value: contactForm.email, onChange: function(e) { setContactForm(Object.assign({}, contactForm, { email: e.target.value })); } })),
+        React.createElement('div', null, React.createElement('label', null, 'Email'), React.createElement('input', { type: 'email', value: contactForm.email, onChange: function(e) { setContactForm(Object.assign({}, contactForm, { email: e.target.value })); } })),
+
+
         React.createElement('div', null, React.createElement('label', null, 'Phone'), React.createElement('input', { value: contactForm.phone, onChange: function(e) { setContactForm(Object.assign({}, contactForm, { phone: e.target.value })); } }))
       ),
       React.createElement('label', null, 'Company'),
@@ -813,12 +909,12 @@ function ContactDetailPage(props) {
       React.createElement('label', null, 'Notes'), React.createElement('textarea', { value: contactForm.notes, onChange: function(e) { setContactForm(Object.assign({}, contactForm, { notes: e.target.value })); } }),
       React.createElement('div', { className: 'btn-row' },
         React.createElement('button', { className: 'btn', onClick: function() { setEditContact(false); } }, 'Cancel'),
-        React.createElement('button', { className: 'btn btn-primary', onClick: saveContact }, 'Update')
+        React.createElement('button', { className: 'btn btn-primary', type: 'submit' }, 'Update')
       )
     ) : null,
-    (showNewDeal || editDeal) ? React.createElement(Modal, { onClose: function() { setShowNewDeal(false); setEditDeal(null); } },
+    (showNewDeal || editDeal) ? React.createElement(Modal, { onClose: function() { setShowNewDeal(false); setEditDeal(null); }, onSubmit: saveDeal },
       React.createElement('h3', null, editDeal ? 'Edit Deal' : 'New Deal'),
-      React.createElement('label', null, 'Title'), React.createElement('input', { value: dealForm.title, onChange: function(e) { setDealForm(Object.assign({}, dealForm, { title: e.target.value })); } }),
+      React.createElement('label', null, 'Title'), React.createElement('input', { required: true, value: dealForm.title, onChange: function(e) { setDealForm(Object.assign({}, dealForm, { title: e.target.value })); } }),
       React.createElement('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 16px' } },
         React.createElement('div', null, React.createElement('label', null, 'Value ($)'), React.createElement('input', { type: 'number', value: dealForm.value, onChange: function(e) { setDealForm(Object.assign({}, dealForm, { value: e.target.value })); } })),
         React.createElement('div', null,
@@ -835,12 +931,12 @@ function ContactDetailPage(props) {
       React.createElement('label', null, 'Notes'), React.createElement('textarea', { value: dealForm.notes, onChange: function(e) { setDealForm(Object.assign({}, dealForm, { notes: e.target.value })); } }),
       React.createElement('div', { className: 'btn-row' },
         React.createElement('button', { className: 'btn', onClick: function() { setShowNewDeal(false); setEditDeal(null); } }, 'Cancel'),
-        React.createElement('button', { className: 'btn btn-primary', onClick: saveDeal }, editDeal ? 'Update' : 'Create')
+        React.createElement('button', { className: 'btn btn-primary', type: 'submit' }, editDeal ? 'Update' : 'Create')
       )
     ) : null,
-    (showNewTask || editTask) ? React.createElement(Modal, { onClose: function() { setShowNewTask(false); setEditTask(null); } },
+    (showNewTask || editTask) ? React.createElement(Modal, { onClose: function() { setShowNewTask(false); setEditTask(null); }, onSubmit: function() { saveTask(); } },
       React.createElement('h3', null, editTask ? 'Edit Task' : 'New Task'),
-      React.createElement('label', null, 'Title'), React.createElement('input', { value: taskForm.title, onChange: function(e) { setTaskForm(Object.assign({}, taskForm, { title: e.target.value })); } }),
+      React.createElement('label', null, 'Title'), React.createElement('input', { required: true, value: taskForm.title, onChange: function(e) { setTaskForm(Object.assign({}, taskForm, { title: e.target.value })); } }),
       React.createElement('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 16px' } },
         React.createElement('div', null, React.createElement('label', null, 'Due Date'), React.createElement('input', { type: 'date', value: taskForm.due_date, onChange: function(e) { setTaskForm(Object.assign({}, taskForm, { due_date: e.target.value })); } })),
         React.createElement('div', null,
@@ -850,7 +946,7 @@ function ContactDetailPage(props) {
       ),
       React.createElement('div', { className: 'btn-row' },
         React.createElement('button', { className: 'btn', onClick: function() { setShowNewTask(false); setEditTask(null); } }, 'Cancel'),
-        React.createElement('button', { className: 'btn btn-primary', onClick: saveTask }, editTask ? 'Update' : 'Create')
+        React.createElement('button', { className: 'btn btn-primary', type: 'submit' }, editTask ? 'Update' : 'Create')
       )
     ) : null
   );
@@ -870,6 +966,8 @@ function CompanyDetailPage(props) {
   var editDealState = useState(null); var editDeal = editDealState[0]; var setEditDeal = editDealState[1];
   var showNewDealState = useState(false); var showNewDeal = showNewDealState[0]; var setShowNewDeal = showNewDealState[1];
   var dealFormState = useState(emptyDeal); var dealForm = dealFormState[0]; var setDealForm = dealFormState[1];
+  var showNewContactState = useState(false); var showNewContact = showNewContactState[0]; var setShowNewContact = showNewContactState[1];
+  var newContactFormState = useState(emptyContact); var newContactForm = newContactFormState[0]; var setNewContactForm = newContactFormState[1];
 
   function load() {
     api('list_companies').then(function(d) { var c = d.find(function(x) { return x.id == companyId; }); setCompany(c); setCompanies(d); });
@@ -887,6 +985,8 @@ function CompanyDetailPage(props) {
     p.then(function() { setEditDeal(null); setShowNewDeal(false); load(); });
   }
   function delDeal(id) { if (confirm('Delete this deal?')) api('delete_deal', 'POST', { id: id }).then(load); }
+  function openNewContact() { setNewContactForm(Object.assign({}, emptyContact, { company_id: companyId })); setShowNewContact(true); }
+  function saveNewContact() { api('add_contact', 'POST', newContactForm).then(function() { setShowNewContact(false); load(); }); }
 
   if (!company) return React.createElement('div', { className: 'empty' }, 'Loading...');
 
@@ -901,11 +1001,11 @@ function CompanyDetailPage(props) {
           company.phone ? React.createElement('a', { href: 'tel:' + company.phone.replace(/[^0-9+]/g, ''), target: '_blank', rel: 'noopener noreferrer', style: { color: '#667eea' } }, company.phone) : null,
           company.website ? React.createElement('span', null, ' \u00B7 ', React.createElement('a', { href: company.website, target: '_blank', style: { color: '#667eea' } }, company.website)) : null
         ),
-        company.address ? React.createElement('div', { style: { fontSize: 12, color: '#aaa', marginTop: 4 } }, company.address) : null
+        (company.address1 || company.address2) ? React.createElement('div', { style: { fontSize: 12, color: '#aaa', marginTop: 4 } }, company.address1, company.address1 && company.address2 ? React.createElement('br', null) : null, company.address2) : null
       ),
       React.createElement('div', { className: 'dh-actions' },
         React.createElement('button', { className: 'btn btn-primary btn-sm', onClick: function() {
-          setCompanyForm({ name: company.name, address: company.address, phone: company.phone, email: company.email, website: company.website, notes: company.notes });
+          setCompanyForm({ name: company.name, address1: company.address1, address2: company.address2, phone: company.phone, email: company.email, website: company.website, notes: company.notes });
           setEditCompany(true);
         } }, 'Edit Company')
       )
@@ -913,7 +1013,10 @@ function CompanyDetailPage(props) {
     company.notes ? React.createElement('div', { className: 'detail-section' }, React.createElement('h3', null, 'Notes'), React.createElement('p', { style: { fontSize: 13, color: '#666' } }, company.notes)) : null,
     React.createElement('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 } },
       React.createElement('div', { className: 'detail-section' },
-        React.createElement('h3', null, 'Contacts (' + compContacts.length + ')'),
+        React.createElement('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 } },
+          React.createElement('h3', null, 'Contacts (' + compContacts.length + ')'),
+          React.createElement('button', { className: 'btn btn-sm btn-primary', onClick: openNewContact }, '+ New Contact')
+        ),
         compContacts.length === 0 ? React.createElement('p', { style: { color: '#aaa', fontSize: 13 } }, 'No contacts') :
           React.createElement('table', { className: 'mini-table' },
             React.createElement('thead', null, React.createElement('tr', null,
@@ -953,24 +1056,42 @@ function CompanyDetailPage(props) {
           )
       )
     ),
-    editCompany ? React.createElement(Modal, { onClose: function() { setEditCompany(false); } },
+    editCompany ? React.createElement(Modal, { onClose: function() { setEditCompany(false); }, onSubmit: saveCompany },
       React.createElement('h3', null, 'Edit Company'),
-      React.createElement('label', null, 'Company Name'), React.createElement('input', { value: companyForm.name, onChange: function(e) { setCompanyForm(Object.assign({}, companyForm, { name: e.target.value })); } }),
-      React.createElement('label', null, 'Address'), React.createElement('input', { value: companyForm.address, onChange: function(e) { setCompanyForm(Object.assign({}, companyForm, { address: e.target.value })); } }),
+      React.createElement('label', null, 'Company Name'), React.createElement('input', { required: true, value: companyForm.name, onChange: function(e) { setCompanyForm(Object.assign({}, companyForm, { name: e.target.value })); } }),
+      React.createElement('label', null, 'Address 1'), React.createElement('input', { value: companyForm.address1, onChange: function(e) { setCompanyForm(Object.assign({}, companyForm, { address1: e.target.value })); } }),
+      React.createElement('label', null, 'Address 2'), React.createElement('input', { value: companyForm.address2, onChange: function(e) { setCompanyForm(Object.assign({}, companyForm, { address2: e.target.value })); } }),
       React.createElement('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 16px' } },
         React.createElement('div', null, React.createElement('label', null, 'Phone'), React.createElement('input', { value: companyForm.phone, onChange: function(e) { setCompanyForm(Object.assign({}, companyForm, { phone: e.target.value })); } })),
-        React.createElement('div', null, React.createElement('label', null, 'Email'), React.createElement('input', { value: companyForm.email, onChange: function(e) { setCompanyForm(Object.assign({}, companyForm, { email: e.target.value })); } }))
+        React.createElement('div', null, React.createElement('label', null, 'Email'), React.createElement('input', { type: 'email', value: companyForm.email, onChange: function(e) { setCompanyForm(Object.assign({}, companyForm, { email: e.target.value })); } }))
       ),
       React.createElement('label', null, 'Website'), React.createElement('input', { value: companyForm.website, onChange: function(e) { setCompanyForm(Object.assign({}, companyForm, { website: e.target.value })); } }),
       React.createElement('label', null, 'Notes'), React.createElement('textarea', { value: companyForm.notes, onChange: function(e) { setCompanyForm(Object.assign({}, companyForm, { notes: e.target.value })); } }),
       React.createElement('div', { className: 'btn-row' },
         React.createElement('button', { className: 'btn', onClick: function() { setEditCompany(false); } }, 'Cancel'),
-        React.createElement('button', { className: 'btn btn-primary', onClick: saveCompany }, 'Update')
+        React.createElement('button', { className: 'btn btn-primary', type: 'submit' }, 'Update')
       )
     ) : null,
-    (showNewDeal || editDeal) ? React.createElement(Modal, { onClose: function() { setShowNewDeal(false); setEditDeal(null); } },
+    showNewContact ? React.createElement(Modal, { onClose: function() { setShowNewContact(false); }, onSubmit: saveNewContact },
+      React.createElement('h3', null, 'New Contact'),
+      React.createElement('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 16px' } },
+        React.createElement('div', null, React.createElement('label', null, 'First Name'), React.createElement('input', { required: true, value: newContactForm.first_name, onChange: function(e) { setNewContactForm(Object.assign({}, newContactForm, { first_name: e.target.value })); } })),
+        React.createElement('div', null, React.createElement('label', null, 'Last Name'), React.createElement('input', { required: true, value: newContactForm.last_name, onChange: function(e) { setNewContactForm(Object.assign({}, newContactForm, { last_name: e.target.value })); } }))
+      ),
+      React.createElement('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 16px' } },
+        React.createElement('div', null, React.createElement('label', null, 'Email'), React.createElement('input', { type: 'email', value: newContactForm.email, onChange: function(e) { setNewContactForm(Object.assign({}, newContactForm, { email: e.target.value })); } })),
+        React.createElement('div', null, React.createElement('label', null, 'Phone'), React.createElement('input', { value: newContactForm.phone, onChange: function(e) { setNewContactForm(Object.assign({}, newContactForm, { phone: e.target.value })); } }))
+      ),
+      React.createElement('label', null, 'Title'), React.createElement('input', { value: newContactForm.title, onChange: function(e) { setNewContactForm(Object.assign({}, newContactForm, { title: e.target.value })); } }),
+      React.createElement('label', null, 'Notes'), React.createElement('textarea', { value: newContactForm.notes, onChange: function(e) { setNewContactForm(Object.assign({}, newContactForm, { notes: e.target.value })); } }),
+      React.createElement('div', { className: 'btn-row' },
+        React.createElement('button', { className: 'btn', onClick: function() { setShowNewContact(false); } }, 'Cancel'),
+        React.createElement('button', { className: 'btn btn-primary', type: 'submit' }, 'Create')
+      )
+    ) : null,
+    (showNewDeal || editDeal) ? React.createElement(Modal, { onClose: function() { setShowNewDeal(false); setEditDeal(null); }, onSubmit: saveDeal },
       React.createElement('h3', null, editDeal ? 'Edit Deal' : 'New Deal'),
-      React.createElement('label', null, 'Title'), React.createElement('input', { value: dealForm.title, onChange: function(e) { setDealForm(Object.assign({}, dealForm, { title: e.target.value })); } }),
+      React.createElement('label', null, 'Title'), React.createElement('input', { required: true, value: dealForm.title, onChange: function(e) { setDealForm(Object.assign({}, dealForm, { title: e.target.value })); } }),
       React.createElement('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 16px' } },
         React.createElement('div', null, React.createElement('label', null, 'Value ($)'), React.createElement('input', { type: 'number', value: dealForm.value, onChange: function(e) { setDealForm(Object.assign({}, dealForm, { value: e.target.value })); } })),
         React.createElement('div', null,
@@ -985,7 +1106,7 @@ function CompanyDetailPage(props) {
       React.createElement('label', null, 'Notes'), React.createElement('textarea', { value: dealForm.notes, onChange: function(e) { setDealForm(Object.assign({}, dealForm, { notes: e.target.value })); } }),
       React.createElement('div', { className: 'btn-row' },
         React.createElement('button', { className: 'btn', onClick: function() { setShowNewDeal(false); setEditDeal(null); } }, 'Cancel'),
-        React.createElement('button', { className: 'btn btn-primary', onClick: saveDeal }, editDeal ? 'Update' : 'Create')
+        React.createElement('button', { className: 'btn btn-primary', type: 'submit' }, editDeal ? 'Update' : 'Create')
       )
     ) : null
   );
@@ -1095,20 +1216,20 @@ function Contacts(props) {
 
   var modalContent = null;
   if (show) {
-    modalContent = React.createElement(Modal, { onClose: function() { setShow(false); } },
+    modalContent = React.createElement(Modal, { onClose: function() { setShow(false); }, onSubmit: save },
       React.createElement('h3', null, edit ? 'Edit Contact' : 'New Contact'),
       dupes.length > 0 ? React.createElement('div', { className: 'dupe-warning' },
         React.createElement('strong', null, 'Potential duplicates found: '),
         dupes.map(function(d) { return d.first_name + ' ' + d.last_name + ' (' + d.email + ')'; }).join(', ')
       ) : null,
       React.createElement('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 16px' } },
-        React.createElement('div', null, React.createElement('label', null, 'First Name'), React.createElement('input', { value: form.first_name, onChange: function(e) { setForm(Object.assign({}, form, { first_name: e.target.value })); } })),
-        React.createElement('div', null, React.createElement('label', null, 'Last Name'), React.createElement('input', { value: form.last_name, onChange: function(e) { setForm(Object.assign({}, form, { last_name: e.target.value })); } }))
+        React.createElement('div', null, React.createElement('label', null, 'First Name'), React.createElement('input', { required: true, value: form.first_name, onChange: function(e) { setForm(Object.assign({}, form, { first_name: e.target.value })); } })),
+        React.createElement('div', null, React.createElement('label', null, 'Last Name'), React.createElement('input', { required: true, value: form.last_name, onChange: function(e) { setForm(Object.assign({}, form, { last_name: e.target.value })); } }))
       ),
       React.createElement('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 16px' } },
         React.createElement('div', null,
           React.createElement('label', null, 'Email'),
-          React.createElement('input', { value: form.email, onChange: function(e) { setForm(Object.assign({}, form, { email: e.target.value })); }, onBlur: !edit ? checkDupes : undefined })
+          React.createElement('input', { type: 'email', value: form.email, onChange: function(e) { setForm(Object.assign({}, form, { email: e.target.value })); }, onBlur: !edit ? checkDupes : undefined })
         ),
         React.createElement('div', null, React.createElement('label', null, 'Phone'), React.createElement('input', { value: form.phone, onChange: function(e) { setForm(Object.assign({}, form, { phone: e.target.value })); }, onBlur: !edit ? checkDupes : undefined }))
       ),
@@ -1118,7 +1239,7 @@ function Contacts(props) {
       React.createElement('label', null, 'Notes'), React.createElement('textarea', { value: form.notes, onChange: function(e) { setForm(Object.assign({}, form, { notes: e.target.value })); } }),
       React.createElement('div', { className: 'btn-row' },
         React.createElement('button', { className: 'btn', onClick: function() { setShow(false); } }, 'Cancel'),
-        React.createElement('button', { className: 'btn btn-primary', onClick: save }, edit ? 'Update' : 'Create')
+        React.createElement('button', { className: 'btn btn-primary', type: 'submit' }, edit ? 'Update' : 'Create')
       )
     );
   }
@@ -1155,7 +1276,7 @@ function Contacts(props) {
   );
 }
 
-var emptyCompany = { name: '', address: '', phone: '', email: '', website: '', notes: '' };
+var emptyCompany = { name: '', address1: '', address2: '', phone: '', email: '', website: '', notes: '' };
 
 function Companies(props) {
   var listState = useState([]); var list = listState[0]; var setList = listState[1];
@@ -1180,12 +1301,12 @@ function Companies(props) {
     { key: 'website', label: 'Website', accessor: function(r) { return r.website; },
       render: function(r) { return r.website ? React.createElement('a', { href: r.website.indexOf('http') === 0 ? r.website : 'http://' + r.website, target: '_blank', rel: 'noopener noreferrer', style: { color: '#667eea' } }, r.website) : '-'; }
     },
-    { key: 'address', label: 'Address', accessor: function(r) { return r.address; } },
+    { key: 'address', label: 'Address', accessor: function(r) { return [r.address1, r.address2].filter(Boolean).join(', '); } },
     { key: 'actions', label: '', sortable: false,
       render: function(r) {
         return React.createElement('div', { className: 'actions' },
           React.createElement('button', { className: 'btn btn-sm', onClick: function() {
-            setForm({ name: r.name, address: r.address, phone: r.phone, email: r.email, website: r.website, notes: r.notes });
+            setForm({ name: r.name, address1: r.address1, address2: r.address2, phone: r.phone, email: r.email, website: r.website, notes: r.notes });
             setEdit(r.id); setShow(true);
           } }, 'Edit'),
           React.createElement('button', { className: 'btn btn-sm btn-danger', onClick: function() {
@@ -1204,8 +1325,8 @@ function Companies(props) {
     p.then(function() { setShow(false); load(); });
   }
   function exportCSV() {
-    downloadCSV('companies.csv', ['Name', 'Email', 'Phone', 'Website', 'Address', 'Notes'],
-      list.map(function(r) { return [r.name, r.email, r.phone, r.website, r.address, r.notes]; })
+    downloadCSV('companies.csv', ['Name', 'Email', 'Phone', 'Website', 'Address 1', 'Address 2', 'Notes'],
+      list.map(function(r) { return [r.name, r.email, r.phone, r.website, r.address1, r.address2, r.notes]; })
     );
   }
   function bulkDelete() {
@@ -1217,19 +1338,20 @@ function Companies(props) {
 
   var modalContent = null;
   if (show) {
-    modalContent = React.createElement(Modal, { onClose: function() { setShow(false); } },
+    modalContent = React.createElement(Modal, { onClose: function() { setShow(false); }, onSubmit: save },
       React.createElement('h3', null, edit ? 'Edit Company' : 'New Company'),
-      React.createElement('label', null, 'Company Name'), React.createElement('input', { value: form.name, onChange: function(e) { setForm(Object.assign({}, form, { name: e.target.value })); } }),
-      React.createElement('label', null, 'Address'), React.createElement('input', { value: form.address, onChange: function(e) { setForm(Object.assign({}, form, { address: e.target.value })); } }),
+      React.createElement('label', null, 'Company Name'), React.createElement('input', { required: true, value: form.name, onChange: function(e) { setForm(Object.assign({}, form, { name: e.target.value })); } }),
+      React.createElement('label', null, 'Address 1'), React.createElement('input', { value: form.address1, onChange: function(e) { setForm(Object.assign({}, form, { address1: e.target.value })); } }),
+      React.createElement('label', null, 'Address 2'), React.createElement('input', { value: form.address2, onChange: function(e) { setForm(Object.assign({}, form, { address2: e.target.value })); } }),
       React.createElement('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 16px' } },
         React.createElement('div', null, React.createElement('label', null, 'Phone'), React.createElement('input', { value: form.phone, onChange: function(e) { setForm(Object.assign({}, form, { phone: e.target.value })); } })),
-        React.createElement('div', null, React.createElement('label', null, 'Email'), React.createElement('input', { value: form.email, onChange: function(e) { setForm(Object.assign({}, form, { email: e.target.value })); } }))
+        React.createElement('div', null, React.createElement('label', null, 'Email'), React.createElement('input', { type: 'email', value: form.email, onChange: function(e) { setForm(Object.assign({}, form, { email: e.target.value })); } }))
       ),
       React.createElement('label', null, 'Website'), React.createElement('input', { value: form.website, onChange: function(e) { setForm(Object.assign({}, form, { website: e.target.value })); } }),
       React.createElement('label', null, 'Notes'), React.createElement('textarea', { value: form.notes, onChange: function(e) { setForm(Object.assign({}, form, { notes: e.target.value })); } }),
       React.createElement('div', { className: 'btn-row' },
         React.createElement('button', { className: 'btn', onClick: function() { setShow(false); } }, 'Cancel'),
-        React.createElement('button', { className: 'btn btn-primary', onClick: save }, edit ? 'Update' : 'Create')
+        React.createElement('button', { className: 'btn btn-primary', type: 'submit' }, edit ? 'Update' : 'Create')
       )
     );
   }
@@ -1287,7 +1409,7 @@ function Deals(props) {
 
   var columns = [
     { key: 'title', label: 'Title', accessor: function(r) { return r.title; },
-      render: function(r) { return React.createElement('strong', null, r.title); }
+      render: function(r) { return React.createElement('strong', { style: { cursor: 'pointer', color: '#667eea' }, onClick: function() { setForm({ title: r.title, value: r.value, stage: r.stage, contact_id: r.contact_id || '', company_id: r.company_id || '', notes: r.notes }); setEdit(r.id); setShow(true); } }, r.title); }
     },
     { key: 'value', label: 'Value', accessor: function(r) { return r.value; },
       render: function(r) { return '$' + (r.value || 0).toLocaleString(); }
@@ -1337,9 +1459,9 @@ function Deals(props) {
 
   var modalContent = null;
   if (show) {
-    modalContent = React.createElement(Modal, { onClose: function() { setShow(false); } },
+    modalContent = React.createElement(Modal, { onClose: function() { setShow(false); }, onSubmit: save },
       React.createElement('h3', null, edit ? 'Edit Deal' : 'New Deal'),
-      React.createElement('label', null, 'Title'), React.createElement('input', { value: form.title, onChange: function(e) { setForm(Object.assign({}, form, { title: e.target.value })); } }),
+      React.createElement('label', null, 'Title'), React.createElement('input', { required: true, value: form.title, onChange: function(e) { setForm(Object.assign({}, form, { title: e.target.value })); } }),
       React.createElement('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 16px' } },
         React.createElement('div', null, React.createElement('label', null, 'Value ($)'), React.createElement('input', { type: 'number', value: form.value, onChange: function(e) { setForm(Object.assign({}, form, { value: e.target.value })); } })),
         React.createElement('div', null,
@@ -1356,7 +1478,7 @@ function Deals(props) {
       React.createElement('label', null, 'Notes'), React.createElement('textarea', { value: form.notes, onChange: function(e) { setForm(Object.assign({}, form, { notes: e.target.value })); } }),
       React.createElement('div', { className: 'btn-row' },
         React.createElement('button', { className: 'btn', onClick: function() { setShow(false); } }, 'Cancel'),
-        React.createElement('button', { className: 'btn btn-primary', onClick: save }, edit ? 'Update' : 'Create')
+        React.createElement('button', { className: 'btn btn-primary', type: 'submit' }, edit ? 'Update' : 'Create')
       )
     );
   }
@@ -1428,7 +1550,7 @@ function Deals(props) {
   );
 }
 
-var emptyUser = { username: '', password: '', display_name: '', role: 'user' };
+var emptyUser = { username: '', password: '', display_name: '', role: 'user', email: '' };
 
 function Users() {
   var listState = useState([]); var list = listState[0]; var setList = listState[1];
@@ -1460,6 +1582,9 @@ function Users() {
       render: function(r) { return React.createElement('strong', null, r.username); }
     },
     { key: 'display_name', label: 'Display Name', accessor: function(r) { return r.display_name; } },
+    { key: 'email', label: 'Email', accessor: function(r) { return r.email || ''; },
+      render: function(r) { return r.email ? React.createElement('a', { href: 'mailto:' + r.email, style: { color: '#667eea' } }, r.email) : '-'; }
+    },
     { key: 'role', label: 'Role', accessor: function(r) { return r.role; },
       render: function(r) { return React.createElement('span', { className: 'badge badge-' + r.role }, r.role); }
     },
@@ -1468,7 +1593,7 @@ function Users() {
       render: function(r) {
         return React.createElement('div', { className: 'actions' },
           React.createElement('button', { className: 'btn btn-sm', onClick: function() {
-            setForm({ username: r.username, password: '', display_name: r.display_name, role: r.role });
+            setForm({ username: r.username, password: '', display_name: r.display_name, role: r.role, email: r.email || '' });
             setEdit(r.id); setShow(true);
           } }, 'Edit'),
           React.createElement('button', { className: 'btn btn-sm btn-warning', disabled: resetLoad === r.id, onClick: function() { resetPassword(r.id, r.username); } }, resetLoad === r.id ? 'Sending...' : 'Reset PW'),
@@ -1490,20 +1615,21 @@ function Users() {
 
   var modalContent = null;
   if (show) {
-    modalContent = React.createElement(Modal, { onClose: function() { setShow(false); } },
+    modalContent = React.createElement(Modal, { onClose: function() { setShow(false); }, onSubmit: save },
       React.createElement('h3', null, edit ? 'Edit User' : 'New User'),
       React.createElement('label', null, 'Username'), React.createElement('input', { value: form.username, onChange: function(e) { setForm(Object.assign({}, form, { username: e.target.value })); } }),
-      React.createElement('label', null, edit ? 'New Password (blank = keep)' : 'Password'),
-      React.createElement('input', { type: 'password', value: form.password, onChange: function(e) { setForm(Object.assign({}, form, { password: e.target.value })); } }),
       React.createElement('label', null, 'Display Name'), React.createElement('input', { value: form.display_name, onChange: function(e) { setForm(Object.assign({}, form, { display_name: e.target.value })); } }),
+      React.createElement('label', null, 'Email'), React.createElement('input', { type: 'email', value: form.email || '', onChange: function(e) { setForm(Object.assign({}, form, { email: e.target.value })); }, placeholder: 'user@example.com' }),
       React.createElement('label', null, 'Role'),
       React.createElement('select', { value: form.role, onChange: function(e) { setForm(Object.assign({}, form, { role: e.target.value })); } },
         React.createElement('option', { value: 'user' }, 'User'),
         React.createElement('option', { value: 'admin' }, 'Admin')
       ),
+      React.createElement('label', null, edit ? 'New Password (blank = keep)' : 'Password'),
+      React.createElement('input', { type: 'password', value: form.password, onChange: function(e) { setForm(Object.assign({}, form, { password: e.target.value })); } }),
       React.createElement('div', { className: 'btn-row' },
         React.createElement('button', { className: 'btn', onClick: function() { setShow(false); } }, 'Cancel'),
-        React.createElement('button', { className: 'btn btn-primary', onClick: save }, edit ? 'Update' : 'Create')
+        React.createElement('button', { className: 'btn btn-primary', type: 'submit' }, edit ? 'Update' : 'Create')
       )
     );
   }
@@ -1620,9 +1746,9 @@ function Tasks(props) {
     ),
     filtered.length === 0 ? React.createElement('div', { className: 'empty' }, 'No tasks.') :
       React.createElement(DataTable, { columns: columns, data: filtered, defaultPageSize: 10 }),
-    show ? React.createElement(Modal, { onClose: function() { setShow(false); setEdit(null); } },
+    show ? React.createElement(Modal, { onClose: function() { setShow(false); setEdit(null); }, onSubmit: save },
       React.createElement('h3', null, edit ? 'Edit Task' : 'New Task'),
-      React.createElement('label', null, 'Title'), React.createElement('input', { value: form.title, onChange: function(e) { setForm(Object.assign({}, form, { title: e.target.value })); } }),
+      React.createElement('label', null, 'Title'), React.createElement('input', { required: true, value: form.title, onChange: function(e) { setForm(Object.assign({}, form, { title: e.target.value })); } }),
       React.createElement('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 16px' } },
         React.createElement('div', null, React.createElement('label', null, 'Due Date'), React.createElement('input', { type: 'date', value: form.due_date, onChange: function(e) { setForm(Object.assign({}, form, { due_date: e.target.value })); } })),
         React.createElement('div', null,
@@ -1634,7 +1760,7 @@ function Tasks(props) {
       React.createElement(SearchableSelect, { value: form.contact_id, onChange: function(v) { setForm(Object.assign({}, form, { contact_id: v })); }, placeholder: 'Search contacts...', options: contacts.map(function(c) { return { value: c.id, label: c.last_name + ', ' + c.first_name }; }) }),
       React.createElement('div', { className: 'btn-row' },
         React.createElement('button', { className: 'btn', onClick: function() { setShow(false); setEdit(null); } }, 'Cancel'),
-        React.createElement('button', { className: 'btn btn-primary', onClick: save }, edit ? 'Update' : 'Create')
+        React.createElement('button', { className: 'btn btn-primary', type: 'submit' }, edit ? 'Update' : 'Create')
       )
     ) : null
   );
@@ -1695,7 +1821,7 @@ function SettingsPage() {
         ),
         React.createElement('div', { className: 'form-group' },
           React.createElement('label', null, 'SMTP Username'),
-          React.createElement('input', { value: s.smtp_user || '', onChange: function(ev) { update('smtp_user', ev.target.value); }, placeholder: 'your@email.com' })
+          React.createElement('input', { type: 'email', value: s.smtp_user || '', onChange: function(ev) { update('smtp_user', ev.target.value); }, placeholder: 'your@email.com' })
         ),
         React.createElement('div', { className: 'form-group' },
           React.createElement('label', null, 'SMTP Password'),
@@ -1704,7 +1830,7 @@ function SettingsPage() {
         React.createElement('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 16px' } },
           React.createElement('div', { className: 'form-group' },
             React.createElement('label', null, 'From Email Address'),
-            React.createElement('input', { value: s.smtp_from_email || '', onChange: function(ev) { update('smtp_from_email', ev.target.value); }, placeholder: 'noreply@example.com' })
+            React.createElement('input', { type: 'email', value: s.smtp_from_email || '', onChange: function(ev) { update('smtp_from_email', ev.target.value); }, placeholder: 'noreply@example.com' })
           ),
           React.createElement('div', { className: 'form-group' },
             React.createElement('label', null, 'From Name'),
@@ -1732,16 +1858,38 @@ function SettingsPage() {
 
 function AuditLog(props) {
   var listState = useState([]); var list = listState[0]; var setList = listState[1];
+  var dealModalState = useState(null); var dealModal = dealModalState[0]; var setDealModal = dealModalState[1];
+  var dealFormState = useState(emptyDeal); var dealForm = dealFormState[0]; var setDealForm = dealFormState[1];
+  var contactsState = useState([]); var contacts = contactsState[0]; var setContacts = contactsState[1];
+  var companiesState = useState([]); var companies = companiesState[0]; var setCompanies = companiesState[1];
   useEffect(function() { api('list_audit').then(setList); }, []);
+
+  function openDeal(dealId) {
+    api('list_deals').then(function(deals) {
+      var deal = deals.find(function(d) { return d.id == dealId; });
+      if (deal) {
+        setDealForm({ title: deal.title, value: deal.value, stage: deal.stage, contact_id: deal.contact_id || '', company_id: deal.company_id || '', notes: deal.notes || '' });
+        setDealModal(deal);
+        api('list_contacts').then(setContacts);
+        api('list_companies').then(setCompanies);
+      }
+    });
+  }
+  function saveDeal() {
+    api('update_deal', 'POST', Object.assign({}, dealForm, { id: dealModal.id })).then(function() { setDealModal(null); api('list_audit').then(setList); });
+  }
 
   var columns = [
     { key: 'created_at', label: 'Time', accessor: function(r) { return r.created_at; } },
     { key: 'user', label: 'User', accessor: function(r) { return r.display_name || ''; } },
     { key: 'entity', label: 'Entity', accessor: function(r) { return (r.entity_type || '') + ' #' + (r.entity_id || ''); },
       render: function(r) {
-        if (r.entity_type === 'contact' || r.entity_type === 'company' || r.entity_type === 'deal') {
+        if (r.entity_type === 'contact' || r.entity_type === 'company') {
           var page = r.entity_type + ':' + r.entity_id;
           return React.createElement('span', { style: { cursor: 'pointer', color: '#667eea' }, onClick: function() { props.onNavigate(page); } }, r.entity_type, ' #', r.entity_id);
+        }
+        if (r.entity_type === 'deal') {
+          return React.createElement('span', { style: { cursor: 'pointer', color: '#667eea' }, onClick: function() { openDeal(r.entity_id); } }, r.entity_type, ' #', r.entity_id);
         }
         return React.createElement('span', null, r.entity_type, ' #', r.entity_id);
       }
@@ -1756,13 +1904,40 @@ function AuditLog(props) {
     );
   }
 
+  var modalContent = null;
+  if (dealModal) {
+    modalContent = React.createElement(Modal, { onClose: function() { setDealModal(null); }, onSubmit: saveDeal },
+      React.createElement('h3', null, 'Edit Deal'),
+      React.createElement('label', null, 'Title'), React.createElement('input', { required: true, value: dealForm.title, onChange: function(e) { setDealForm(Object.assign({}, dealForm, { title: e.target.value })); } }),
+      React.createElement('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 16px' } },
+        React.createElement('div', null, React.createElement('label', null, 'Value ($)'), React.createElement('input', { type: 'number', value: dealForm.value, onChange: function(e) { setDealForm(Object.assign({}, dealForm, { value: e.target.value })); } })),
+        React.createElement('div', null,
+          React.createElement('label', null, 'Stage'),
+          React.createElement('select', { value: dealForm.stage, onChange: function(e) { setDealForm(Object.assign({}, dealForm, { stage: e.target.value })); } },
+            STAGES.map(function(s) { return React.createElement('option', { key: s }, s); })
+          )
+        )
+      ),
+      React.createElement('label', null, 'Contact'),
+      React.createElement(SearchableSelect, { value: dealForm.contact_id, onChange: function(v) { setDealForm(Object.assign({}, dealForm, { contact_id: v })); }, placeholder: 'Search contacts...', options: contacts.map(function(c) { return { value: c.id, label: c.last_name + ', ' + c.first_name }; }) }),
+      React.createElement('label', null, 'Company'),
+      React.createElement(SearchableSelect, { value: dealForm.company_id, onChange: function(v) { setDealForm(Object.assign({}, dealForm, { company_id: v })); }, placeholder: 'Search companies...', options: companies.map(function(c) { return { value: c.id, label: c.name }; }) }),
+      React.createElement('label', null, 'Notes'), React.createElement('textarea', { value: dealForm.notes, onChange: function(e) { setDealForm(Object.assign({}, dealForm, { notes: e.target.value })); } }),
+      React.createElement('div', { className: 'btn-row' },
+        React.createElement('button', { className: 'btn', onClick: function() { setDealModal(null); } }, 'Cancel'),
+        React.createElement('button', { className: 'btn btn-primary', type: 'submit' }, 'Update')
+      )
+    );
+  }
+
   return React.createElement('div', null,
     React.createElement('div', { className: 'toolbar' },
       React.createElement('h2', null, 'Audit Log'),
       React.createElement('button', { className: 'btn btn-outline btn-sm', onClick: exportCSV }, '\u2B06 Export CSV')
     ),
     list.length === 0 ? React.createElement('div', { className: 'empty' }, 'No audit entries.') :
-      React.createElement(DataTable, { columns: columns, data: list, defaultPageSize: 10 })
+      React.createElement(DataTable, { columns: columns, data: list, defaultPageSize: 10 }),
+    modalContent
   );
 }
 
@@ -1822,6 +1997,8 @@ function App() {
   var cpwFormState = useState({ current_password: '', new_password: '', confirm_password: '' }); var cpwForm = cpwFormState[0]; var setCpwForm = cpwFormState[1];
   var cpwMsgState = useState(''); var cpwMsg = cpwMsgState[0]; var setCpwMsg = cpwMsgState[1];
   var cpwLoadState = useState(false); var cpwLoad = cpwLoadState[0]; var setCpwLoad = cpwLoadState[1];
+  var sidebarOpenState = useState(false); var sidebarOpen = sidebarOpenState[0]; var setSidebarOpen = sidebarOpenState[1];
+  var showAccountState = useState(false); var showAccount = showAccountState[0]; var setShowAccount = showAccountState[1];
 
   useEffect(function() {
     api('checkauth').then(function(d) {
@@ -1834,10 +2011,15 @@ function App() {
     api('logout', 'POST', {}).then(function() { setUser(null); setPage('dashboard'); });
   }
 
+  function navigateTo(p) {
+    setPage(p);
+    setSidebarOpen(false);
+  }
+
   function handleSearchNav(type, id) {
-    if (type === 'contact') setPage('contact:' + id);
-    else if (type === 'company') setPage('company:' + id);
-    else if (type === 'deal') setPage('deals');
+    if (type === 'contact') navigateTo('contact:' + id);
+    else if (type === 'company') navigateTo('company:' + id);
+    else if (type === 'deal') navigateTo('deals');
   }
 
   function changePassword(ev) {
@@ -1881,17 +2063,21 @@ function App() {
   var content;
   if (page.indexOf('contact:') === 0) {
     var contactId = page.split(':')[1];
-    content = React.createElement(ContactDetailPage, { key: page, contactId: contactId, setPage: setPage });
+    content = React.createElement(ContactDetailPage, { key: page, contactId: contactId, setPage: navigateTo });
   } else if (page.indexOf('company:') === 0) {
     var companyId = page.split(':')[1];
-    content = React.createElement(CompanyDetailPage, { key: page, companyId: companyId, setPage: setPage });
+    content = React.createElement(CompanyDetailPage, { key: page, companyId: companyId, setPage: navigateTo });
   } else {
     var Page = pageComponents[page] || Dashboard;
-    content = React.createElement(Page, { key: page, onNavigate: setPage });
+    content = React.createElement(Page, { key: page, onNavigate: navigateTo });
   }
 
+  var sidebarClass = 'sidebar' + (sidebarOpen ? ' open' : '');
+
   return React.createElement('div', { className: 'app' },
-    React.createElement('div', { className: 'sidebar' },
+    React.createElement('button', { className: 'sidebar-toggle', onClick: function() { setSidebarOpen(!sidebarOpen); }, style: sidebarOpen ? { display: 'none' } : {} }, '\u2630'),
+    sidebarOpen ? React.createElement('div', { className: 'sidebar-overlay', onClick: function() { setSidebarOpen(false); } }) : null,
+    React.createElement('div', { className: sidebarClass },
       React.createElement('h2', null,
         React.createElement('svg', { width: 24, height: 24, viewBox: '0 0 48 48', fill: 'none', xmlns: 'http://www.w3.org/2000/svg', style: { verticalAlign: 'middle', marginRight: 8 } },
           React.createElement('circle', { cx: 18, cy: 24, r: 12, stroke: '#fff', strokeWidth: 2.5, fill: 'rgba(255,255,255,0.15)' }),
@@ -1907,18 +2093,12 @@ function App() {
         nav.map(function(n) {
           return React.createElement('a', {
             key: n.id, className: activePage === n.id ? 'active' : '',
-            onClick: function() { setPage(n.id); }
+            onClick: function() { navigateTo(n.id); }
           }, n.label);
         })
       ),
-      React.createElement('div', { className: 'user' },
-        React.createElement('div', null, user.display_name, ' ',
-          React.createElement('span', { className: 'role role-' + user.role }, user.role)
-        ),
-        React.createElement('div', { style: { display: 'flex', gap: 8 } },
-          React.createElement('button', { onClick: function() { setShowChangePw(true); setCpwMsg(''); setCpwForm({ current_password: '', new_password: '', confirm_password: '' }); }, style: { fontSize: 12, padding: '4px 8px' } }, 'Change Password'),
-          React.createElement('button', { onClick: logout }, 'Sign Out')
-        )
+      React.createElement('div', { className: 'sidebar-user' },
+        React.createElement('button', { className: 'btn btn-sm btn-primary', onClick: function() { setShowAccount(true); setCpwMsg(''); setCpwForm({ current_password: '', new_password: '', confirm_password: '' }); } }, 'My Account')
       )
     ),
     React.createElement('div', { className: 'main' },
@@ -1939,6 +2119,20 @@ function App() {
           React.createElement('button', { className: 'btn btn-primary', disabled: cpwLoad }, cpwLoad ? 'Changing...' : 'Change Password')
         )
       )
+    ) : null,
+    showAccount ? React.createElement(Modal, { onClose: function() { setShowAccount(false); } },
+      React.createElement('h3', null, 'My Account'),
+      React.createElement('div', { style: { marginBottom: 20 } },
+        React.createElement('div', { style: { fontSize: 14, marginBottom: 4 } }, React.createElement('strong', null, user.display_name)),
+        React.createElement('div', { style: { fontSize: 12, color: '#666' } }, user.username, ' \u00B7 ', React.createElement('span', { className: 'role role-' + user.role }, user.role))
+      ),
+      React.createElement('h3', { style: { fontSize: 16, marginBottom: 12 } }, 'Change Password'),
+      cpwMsg ? React.createElement('div', { className: cpwMsg.indexOf('success') !== -1 ? 'success-msg' : 'error', style: { marginBottom: 12 } }, cpwMsg) : null,
+      React.createElement('form', { onSubmit: function(ev) { ev.preventDefault(); setShowChangePw(true); setShowAccount(false); } },
+        React.createElement('button', { className: 'btn btn-primary', style: { width: '100%', marginBottom: 16 } }, 'Change Password')
+      ),
+      React.createElement('hr', { style: { border: 'none', borderTop: '1px solid #eee', margin: '16px 0' } }),
+      React.createElement('button', { className: 'btn btn-danger', style: { width: '100%' }, onClick: function() { setShowAccount(false); logout(); } }, 'Sign Out')
     ) : null
   );
 }
