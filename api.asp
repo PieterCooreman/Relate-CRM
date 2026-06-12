@@ -224,6 +224,8 @@ Sub InitDB()
     conn.Execute "CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL UNIQUE, password TEXT NOT NULL, display_name TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'user', created_at TEXT DEFAULT (datetime('now')))"
     conn.Execute "CREATE TABLE IF NOT EXISTS companies (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, address1 TEXT, address2 TEXT, phone TEXT, email TEXT, website TEXT, notes TEXT, created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now')))"
     conn.Execute "CREATE TABLE IF NOT EXISTS contacts (id INTEGER PRIMARY KEY AUTOINCREMENT, first_name TEXT NOT NULL, last_name TEXT NOT NULL, email TEXT, phone TEXT, company_id INTEGER, title TEXT, notes TEXT, created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now')), FOREIGN KEY (company_id) REFERENCES companies(id))"
+    conn.Execute "CREATE INDEX IF NOT EXISTS idx_contacts_company_id ON contacts(company_id)"
+    conn.Execute "CREATE INDEX IF NOT EXISTS idx_contacts_name ON contacts(last_name, first_name)"
     conn.Execute "CREATE TABLE IF NOT EXISTS deals (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, value REAL DEFAULT 0, stage TEXT DEFAULT 'Lead', contact_id INTEGER, company_id INTEGER, notes TEXT, created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now')), FOREIGN KEY (contact_id) REFERENCES contacts(id), FOREIGN KEY (company_id) REFERENCES companies(id))"
     conn.Execute "CREATE TABLE IF NOT EXISTS activities (id INTEGER PRIMARY KEY AUTOINCREMENT, contact_id INTEGER, deal_id INTEGER, user_id INTEGER, activity_type TEXT NOT NULL, subject TEXT, description TEXT, created_at TEXT DEFAULT (datetime('now')), FOREIGN KEY (contact_id) REFERENCES contacts(id), FOREIGN KEY (deal_id) REFERENCES deals(id), FOREIGN KEY (user_id) REFERENCES users(id))"
     conn.Execute "CREATE TABLE IF NOT EXISTS emails (id INTEGER PRIMARY KEY AUTOINCREMENT, contact_id INTEGER, deal_id INTEGER, user_id INTEGER, subject TEXT, body TEXT, direction TEXT DEFAULT 'outgoing', created_at TEXT DEFAULT (datetime('now')), FOREIGN KEY (contact_id) REFERENCES contacts(id), FOREIGN KEY (deal_id) REFERENCES deals(id), FOREIGN KEY (user_id) REFERENCES users(id))"
@@ -607,34 +609,40 @@ End Sub
 
 Sub ListContacts()
     RequireAuth
-    Dim conn, rs, sql, items(), i, row
+    Dim conn, rs, sql, count, items(), i, row
     Set conn = OpenDB()
     Set rs = Server.CreateObject("ADODB.Recordset")
     sql = "SELECT c.id, c.first_name, c.last_name, c.email, c.phone, c.company_id, co.name AS company_name, c.title, c.notes, c.created_at, c.updated_at " & _
           "FROM contacts c LEFT JOIN companies co ON c.company_id = co.id ORDER BY c.last_name, c.first_name"
     rs.Open sql, conn, adOpenForwardOnly, adLockReadOnly
-    i = 0
-    Do While Not rs.EOF
-        ReDim Preserve items(i)
-        Set row = Server.CreateObject("Scripting.Dictionary")
-        row.Add "id", rs("id")
-        row.Add "first_name", NV(rs("first_name"))
-        row.Add "last_name", NV(rs("last_name"))
-        row.Add "email", NV(rs("email"))
-        row.Add "phone", NV(rs("phone"))
-        row.Add "company_id", NVIntObj(rs("company_id"))
-        row.Add "company_name", NV(rs("company_name"))
-        row.Add "title", NV(rs("title"))
-        row.Add "notes", NV(rs("notes"))
-        row.Add "created_at", NV(rs("created_at"))
-        row.Add "updated_at", NV(rs("updated_at"))
-        Set items(i) = row
-        i = i + 1
-        rs.MoveNext
-    Loop
+    count = 0
+    If Not rs.EOF Then
+        rs.MoveLast
+        rs.MoveFirst
+        count = rs.RecordCount
+        ReDim items(count - 1)
+        i = 0
+        Do While Not rs.EOF
+            Set row = Server.CreateObject("Scripting.Dictionary")
+            row.Add "id", rs("id")
+            row.Add "first_name", NV(rs("first_name"))
+            row.Add "last_name", NV(rs("last_name"))
+            row.Add "email", NV(rs("email"))
+            row.Add "phone", NV(rs("phone"))
+            row.Add "company_id", NVIntObj(rs("company_id"))
+            row.Add "company_name", NV(rs("company_name"))
+            row.Add "title", NV(rs("title"))
+            row.Add "notes", NV(rs("notes"))
+            row.Add "created_at", NV(rs("created_at"))
+            row.Add "updated_at", NV(rs("updated_at"))
+            Set items(i) = row
+            i = i + 1
+            rs.MoveNext
+        Loop
+    End If
     rs.Close
     conn.Close
-    If i = 0 Then
+    If count = 0 Then
         Response.Write "[]"
     Else
         Response.Write ASPPY.json.Encode(items)
